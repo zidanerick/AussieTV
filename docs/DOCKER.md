@@ -43,9 +43,24 @@ origin, and restrict direct access to the backend.
 
 ## Unraid
 
-The [manual template](../unraid/AussieTV.xml) is not listed in Community
-Applications. In Docker > Add Container, use the fields below or import
-the template using your usual Unraid template workflow.
+The [manual template](../unraid/AussieTV.xml) is installed through Unraid's
+Docker tab. Save the raw XML on the Unraid server as
+`/boot/config/plugins/dockerMan/templates-user/my-AussieTV.xml`.
+In **Docker → Add Container**, select **AussieTV** from the **Template**
+menu. You can also create the container manually using the table below.
+[Unraid template storage](https://docs.unraid.net/unraid-os/using-unraid-to/run-docker-containers/community-applications/).
+
+1. Prepare the appdata directory before applying the template.
+2. For browser access, configure your private HTTPS reverse proxy to forward
+   to the Unraid host on TCP 45781 and preserve the original Host header.
+   Enter the proxy URL without a trailing slash as **Browser Origin**, set
+   **TV Username** and **TV Password**, and use the same URL for **WebUI**.
+3. If using Jellyfin, enable **Jellyfin Listener** with `0.0.0.0:45782`,
+   set **Jellyfin Feed Port** to `45782`, fill in the **Jellyfin Base URL**
+   reachable from Jellyfin, and generate a separate **Jellyfin Key**.
+   Then follow the [Jellyfin setup guide](JELLYFIN.md).
+4. Click **Apply** and verify the container reaches **healthy**. For
+   browser access, open the configured WebUI URL and sign in.
 
 | Setting | Value |
 | --- | --- |
@@ -107,6 +122,14 @@ test authenticated listeners locally, not external stream availability.
 Use /jellyfin/diagnostics?key=YOUR_KEY for redacted playback status (never
 share the URL/key). A browser tab closing does not stop the container.
 SIGTERM triggers shutdown. Docker restarts use restart: unless-stopped.
+
+## Historical Windows releases
+
+Native installers and portable ZIPs are retired. The
+[GitHub release archive](https://github.com/zidanerick/AussieTV/releases)
+retains the original downloads and tags for reference. For a supported
+Windows deployment, use Docker Desktop with Linux containers and follow
+the Compose instructions above.
 
 ## Local development
 
