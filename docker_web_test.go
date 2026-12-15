@@ -63,6 +63,9 @@ func TestAccountRolesAndPersistence(t *testing.T) {
 			t.Fatalf("%s: status %d want %d (%s)", data.Get("action"), w.Code, want, w.Body)
 		}
 	}
+	if w := accountRequest(h, "GET", "/login", nil, nil, origin); w.Header().Get("Referrer-Policy") != "same-origin" {
+		t.Fatal("login form must preserve the same-origin POST header")
+	}
 	admin := login("admin", initial)
 	if w := accountRequest(h, "GET", "/api/channels", nil, admin, origin); w.Code != 401 {
 		t.Fatal("temporary password accessed TV")
@@ -94,7 +97,7 @@ func TestAccountRolesAndPersistence(t *testing.T) {
 	post(admin, 303, "action", "settings", "region", "Sydney", "transport", "relay", "extra", "1")
 
 	got := accountRequest(h, "GET", "/accounts", nil, admin, origin)
-	if got.Code != 200 || !strings.Contains(got.Body.String(), "Save operating settings") {
+	if got.Code != 200 || got.Header().Get("Referrer-Policy") != "same-origin" || !strings.Contains(got.Body.String(), "Save operating settings") {
 		t.Fatal("admin form incomplete")
 	}
 	reopened, secret, err := openAccounts(path)

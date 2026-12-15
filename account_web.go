@@ -61,6 +61,8 @@ func (c *dockerWebConfig) renderAccounts(w http.ResponseWriter, r *http.Request,
 		sort.Slice(page.Users, func(i, j int) bool { return page.Users[i].Name < page.Users[j].Name })
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// A no-referrer policy can make browsers submit Origin: null for forms.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'")
 	w.WriteHeader(status)
 	_ = accountPage.Execute(w, page)
