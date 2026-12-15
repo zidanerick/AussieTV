@@ -101,7 +101,7 @@ func permittedGuide(data ChannelData, limit string, now time.Time) ChannelData {
 			continue
 		}
 		ch.Playback = "/hls?" + url.Values{"ch": {ch.ID}, "region": {data.Region}}.Encode()
-		ch.Stream, ch.Official, ch.Headers = "", "", nil
+		ch.Stream, ch.Official, ch.BrowserPlayer, ch.Headers = "", "", "", nil
 		programs := make([]Program, 0, len(ch.Programs))
 		for _, p := range ch.Programs {
 			if ratingAllowed(p.Rating, limit) {

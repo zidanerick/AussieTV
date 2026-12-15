@@ -107,13 +107,16 @@ See [Global News](https://globalnews.ca/live/national/),
 [KlowdTV's free lineup](https://www.klowdtv.com/package.ktv?package=freeoanawe),
 [Comet](https://comettv.com/watch-live/) and [CHARGE!](https://watchcharge.com/watch-live/).
 
-### Official player links
+### NASA and external players
 
-[NASA+ and ISS Live](https://www.nasa.gov/live/) (1411), Wildest (1412)
-and History & Warfare (1413) are listed in the browser with an **Official
-player** link. Wildest and History & Warfare open the
-[Network 10 live guide](https://10.com.au/live/10play), where viewers select
-the named channel. These entries have no direct AussieTV or Jellyfin stream.
+NASA+ and ISS Live (1411) plays NASA's
+[official ISS camera embed](https://eol.jsc.nasa.gov/ESRS/HDEV/) in the
+browser, with a fallback that opens the [same ISS stream on YouTube](https://www.youtube.com/watch?v=ROboUHfPUrU).
+NASA publishes mission events on its separate [NASA+ schedule](https://plus.nasa.gov/scheduled-events/).
+[Wildest](https://watch.plex.tv/live-tv/channel/magellantv-wildest) (1412)
+and [History & Warfare](https://watch.plex.tv/live-tv/channel/history-and-warfare-2)
+(1413) link straight to their respective Plex players. These three browser
+entries are excluded from the Jellyfin tuner.
 
 Sources: NHK international service and https://github.com/iptv-org/iptv/issues/32093;
 https://www.cbsnews.com/essentials/streaming/ and https://github.com/Free-TV/IPTV/blob/master/lists/usa.md;

@@ -31,9 +31,9 @@ var publicBroadcasterCandidates = []Channel{
 // These preferences use the broadcaster's own player until there is a verified
 // public HLS feed. Without Stream, they stay out of the Jellyfin tuner.
 var linkedBroadcasterChannels = []Channel{
-	{ID: "link-nasa-live", Name: "NASA+ and ISS Live", Number: "1411", Network: "NASA", Category: "Science / Tech / Nature", Official: "https://www.nasa.gov/live/"},
-	{ID: "link-wildest", Name: "Wildest", Number: "1412", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://10.com.au/live/10play"},
-	{ID: "link-history-warfare", Name: "History & Warfare", Number: "1413", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://10.com.au/live/10play"},
+	{ID: "link-nasa-live", Name: "NASA+ and ISS Live", Number: "1411", Network: "NASA", Category: "Science / Tech / Nature", Official: "https://www.youtube.com/watch?v=ROboUHfPUrU", BrowserPlayer: "nasa-iss"},
+	{ID: "link-wildest", Name: "Wildest", Number: "1412", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://watch.plex.tv/live-tv/channel/magellantv-wildest"},
+	{ID: "link-history-warfare", Name: "History & Warfare", Number: "1413", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://watch.plex.tv/live-tv/channel/history-and-warfare-2"},
 }
 
 type publicSourceStatus struct {

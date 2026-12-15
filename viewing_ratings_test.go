@@ -10,7 +10,7 @@ import (
 
 func TestViewingRatingsAndPlayback(t *testing.T) {
 	start := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	ch := Channel{ID: "test", Stream: "https://example.com/live.m3u8", Official: "https://example.com", Programs: []Program{
+	ch := Channel{ID: "test", Stream: "https://example.com/live.m3u8", Official: "https://example.com", BrowserPlayer: "nasa-iss", Programs: []Program{
 		{Start: start.Unix(), End: start.Add(time.Hour).Unix(), Title: "Family show"},
 		{Start: start.Add(time.Hour).Unix(), End: start.Add(2 * time.Hour).Unix(), Title: "Later show"},
 	}}
@@ -22,7 +22,7 @@ func TestViewingRatingsAndPlayback(t *testing.T) {
 	}
 	now := start.Add(30 * time.Minute)
 	allowed := permittedGuide(data, "PG", now)
-	if len(allowed.Channels) != 1 || allowed.Channels[0].Playback == "" || allowed.Channels[0].Stream != "" || allowed.Channels[0].Official != "" || len(allowed.Channels[0].Programs) != 1 {
+	if len(allowed.Channels) != 1 || allowed.Channels[0].Playback == "" || allowed.Channels[0].Stream != "" || allowed.Channels[0].Official != "" || allowed.Channels[0].BrowserPlayer != "" || len(allowed.Channels[0].Programs) != 1 {
 		t.Fatalf("restricted guide leaked a target or blocked eligible playback: %+v", allowed)
 	}
 	if len(permittedGuide(data, "PG", now.Add(time.Hour)).Channels) != 0 || len(permittedGuide(data, "MA15+", now.Add(2*time.Hour)).Channels) != 0 {

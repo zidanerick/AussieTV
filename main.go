@@ -54,18 +54,19 @@ type Program struct {
 	Rating string `json:"rating,omitempty"`
 }
 type Channel struct {
-	guideID string
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Number   string            `json:"number"`
-	Network  string            `json:"network"`
-	Category string            `json:"category,omitempty"`
-	Logo     string            `json:"logo,omitempty"`
-	Playback string            `json:"playback,omitempty"`
-	Stream   string            `json:"stream,omitempty"`
-	Headers  map[string]string `json:"headers,omitempty"`
-	Official string            `json:"official"`
-	Programs []Program         `json:"programs"`
+	guideID       string
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Number        string            `json:"number"`
+	Network       string            `json:"network"`
+	Category      string            `json:"category,omitempty"`
+	Logo          string            `json:"logo,omitempty"`
+	Playback      string            `json:"playback,omitempty"`
+	BrowserPlayer string            `json:"browserPlayer,omitempty"`
+	Stream        string            `json:"stream,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	Official      string            `json:"official"`
+	Programs      []Program         `json:"programs"`
 }
 type ChannelData struct {
 	Region   string    `json:"region"`
