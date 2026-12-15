@@ -28,7 +28,6 @@ type nineGuideChannel struct {
 
 var nineGuideChannels = []nineGuideChannel{
 	{"mjh-9crime-fast", "9crime", 381},
-	{"mjh-9mysteryparanormal-fast", "9mysteryparanormal", 627},
 	{"mjh-taronga-247-fast", "taronga-247", 734},
 }
 

@@ -105,7 +105,6 @@ var extraAustralian = []struct{ net, name, number string }{
 	{"Ten", "Adult Animation", "1502"},
 	{"Nine", "BBC Comedy", "1500"},
 	{"Nine", "9Crime", "1503"},
-	{"Nine", "9Mystery&Paranormal", "1504"},
 	{"Ten", "Rush", "1604"},
 	{"Seven", "All-Star Cinema", "1507"},
 	{"Ten", "Christmas Movies", "1700"},
@@ -118,9 +117,7 @@ var extraAustralian = []struct{ net, name, number string }{
 	{"Seven", "Bondi Vet", "1722"},
 	{"Ten", "Big Brother Live Stream", "1730"},
 	{"Ten", "10 Sport 2", "1301"},
-	{"Seven", "7AFL", "1300"},
 	{"Seven", "Hockey One", "1306"},
-	{"", "Redbull TV", "1304"},
 }
 var extraAustralianEnabled bool
 func activeCurated() []struct{net,name,number string} {

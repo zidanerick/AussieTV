@@ -231,13 +231,17 @@ func loadProviderSet(path string)(providerSet,error){
 }
 
 func appendProviderChannels(data ChannelData)ChannelData{
-	public:=publicBroadcasterChannels()
-	if len(installedProviders.Channels)==0 && len(public)==0{return data}
-	channels:=make([]Channel,0,len(data.Channels)+len(installedProviders.Channels)+len(public))
-	channels=append(channels,data.Channels...)
-	for _,ch:=range installedProviders.Channels{channels=append(channels,ch)}
-	channels=append(channels,public...)
-	data.Channels=channels
+	public := publicBroadcasterChannels()
+	if extraAustralianEnabled {
+		public = append(public, linkedBroadcasterChannels...)
+	}
+	if len(installedProviders.Channels) == 0 && len(public) == 0 {
+		return data
+	}
+	channels := make([]Channel, 0, len(data.Channels)+len(installedProviders.Channels)+len(public))
+	channels = append(channels, data.Channels...)
+	channels = append(channels, installedProviders.Channels...)
+	data.Channels = append(channels, public...)
 	return data
 }
 func externalProviderChannel(id string)(Channel,bool){
