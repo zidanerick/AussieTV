@@ -39,6 +39,7 @@ const version = "0.1.0-beta.1"
 
 type Entry struct {
 	Chno     any               `json:"chno,omitempty"`
+	GuideID  string            `json:"epg_id"`
 	Name     string            `json:"name"`
 	Network  string            `json:"network"`
 	Logo     string            `json:"logo"`
@@ -53,6 +54,7 @@ type Program struct {
 	Rating string `json:"rating,omitempty"`
 }
 type Channel struct {
+	guideID string
 	ID       string            `json:"id"`
 	Name     string            `json:"name"`
 	Number   string            `json:"number"`
@@ -512,7 +514,7 @@ func fetchChannels(region string, old cacheEntry, hasOld bool) ChannelData {
 		if err == nil {
 			data := makeData(entries, region)
 			if len(data.Channels) > 0 {
-				loadIndexedRatings(&data)
+				loadIndexedGuide(&data)
 				cacheMu.Lock()
 				cache[region] = cacheEntry{data: data, at: time.Now()}
 				cacheMu.Unlock()
@@ -605,7 +607,7 @@ func makeData(entries map[string]Entry, region string) ChannelData {
 		if id == "" {
 			continue
 		}
-		ch := Channel{ID: id, Name: entry.Name, Number: spec.number, Network: entry.Network, Logo: entry.Logo, Stream: entry.Master, Headers: providerHeaders(entry.Headers), Official: official[spec.net], Programs: []Program{}}
+		ch := Channel{ID: id, guideID: entry.GuideID, Name: entry.Name, Number: spec.number, Network: entry.Network, Logo: entry.Logo, Stream: entry.Master, Headers: providerHeaders(entry.Headers), Official: official[spec.net], Programs: []Program{}}
 		if category := expandedCategory(ch); category != "" {
 			// No provider-supplied device impersonation headers or credentials.
 			if !providerURL(ch.Stream,true) {continue}

@@ -25,7 +25,11 @@ device-specific headers. Presence in the index does not verify playback,
 DRM status or redistribution permission. Missing entries are omitted.
 10 Sport 2 and Hockey One were not present in the checked 27 November list;
 they remain exact-match candidates if the source returns them. Some
-channels lack schedule data or are short/event-only feeds. No made-up EPG.
+channels lack schedule data or are short/event-only feeds. AussieTV uses
+regional XMLTV for the longer published schedule and actual programme end
+times. It falls back to the shorter channel index when XMLTV is unavailable.
+A channel can have a valid schedule and no programme in the selected time
+window.
 New numbers are assigned only where no previously assigned number exists.
 
 | Workbook ID | Number | Channel | Network | Category |

@@ -1,15 +1,11 @@
 package main
 
 import (
-	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/xml"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -92,91 +88,6 @@ func australianRating(values []xmlTVRating) string {
 		return ""
 	}
 	return ratings[max]
-}
-
-func applyIndexedRatings(reader io.Reader, data *ChannelData) error {
-	type key struct {
-		channel string
-		start   int64
-	}
-	type listing struct {
-		rating, title string
-		end           int64
-	}
-	classifications := map[key]listing{}
-	ids := map[string]bool{}
-	for _, ch := range data.Channels {
-		ids[ch.ID] = true
-	}
-	d := xml.NewDecoder(io.LimitReader(reader, 24<<20))
-	for {
-		token, err := d.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
-		}
-		start, ok := token.(xml.StartElement)
-		if !ok || start.Name.Local != "programme" {
-			continue
-		}
-		var p struct {
-			Channel string        `xml:"channel,attr"`
-			Start   string        `xml:"start,attr"`
-			End     string        `xml:"stop,attr"`
-			Ratings []xmlTVRating `xml:"rating"`
-			Title   string        `xml:"title"`
-		}
-		if err := d.DecodeElement(&p, &start); err != nil {
-			return err
-		}
-		if !ids[p.Channel] {
-			continue
-		}
-		a, ea := parseProviderTime(p.Start)
-		b, eb := parseProviderTime(p.End)
-		if ea != nil || eb != nil || !b.After(a) {
-			continue
-		}
-		k := key{p.Channel, a.Unix()}
-		value := listing{australianRating(p.Ratings), strings.TrimSpace(p.Title), b.Unix()}
-		if previous, exists := classifications[k]; exists && previous != value {
-			value = listing{}
-		}
-		classifications[k] = value
-	}
-	for ci := range data.Channels {
-		ch := &data.Channels[ci]
-		for pi := range ch.Programs {
-			p := &ch.Programs[pi]
-			item := classifications[key{ch.ID, p.Start}]
-			if item.rating != "" && strings.EqualFold(item.title, strings.TrimSpace(p.Title)) {
-				p.Rating = item.rating
-				if item.end < p.End {
-					p.End = item.end
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func loadIndexedRatings(data *ChannelData) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sourceBase+data.Region+"/epg.xml", nil)
-	if err != nil {
-		return
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 200 {
-		_ = applyIndexedRatings(resp.Body, data)
-	}
 }
 
 func permittedGuide(data ChannelData, limit string, now time.Time) ChannelData {

@@ -17,7 +17,7 @@ func TestViewingRatingsAndPlayback(t *testing.T) {
 	data := ChannelData{Region: "Melbourne", Channels: []Channel{ch}}
 	xml := `<tv><programme channel="test" start="20261215120000 +0000" stop="20261215130000 +0000"><title>Family show</title><rating><value>PG</value></rating></programme>
 	<programme channel="test" start="20261215130000 +0000" stop="20261215140000 +0000"><title>Later show</title><rating><value>MA 15+</value></rating></programme></tv>`
-	if err := applyIndexedRatings(strings.NewReader(xml), &data); err != nil {
+	if err := applyIndexedGuide(strings.NewReader(xml), &data); err != nil {
 		t.Fatal(err)
 	}
 	now := start.Add(30 * time.Minute)
