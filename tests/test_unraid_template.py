@@ -23,7 +23,8 @@ class TemplateContract(unittest.TestCase):
         self.assertEqual(targets["AUSSIETV_WEB_BIND"].text, "0.0.0.0:45781")
         self.assertEqual(targets["AUSSIETV_MODE"].text, "server")
         self.assertEqual(targets["AUSSIETV_WEB_ORIGIN"].get("Required"), "true")
-        for key in ("AUSSIETV_WEB_PASSWORD", "AUSSIETV_JELLYFIN_KEY"):
+        self.assertNotIn("AUSSIETV_WEB_PASSWORD", targets)
+        for key in ("AUSSIETV_JELLYFIN_KEY",):
             self.assertEqual(targets[key].get("Mask"), "true")
             self.assertFalse(targets[key].get("Default"))
             self.assertFalse(targets[key].text)

@@ -12,12 +12,12 @@ and the Go constant. Do not publish standalone Windows/Linux releases.
   secrets. Existing feed URLs, channel IDs, volume and tag compatibility matter.
 - Keep redirect default; relay/MPEG-TS/Fast Tune remain opt-in. Preserve
   cancellation, resource bounds, HLS key validation and public-IP SSRF rules.
-- No device/geographic restriction bypass. Do not log credentials or signed
+- No device/geographic restriction bypass. Log only the one-time initial account password. Do not log other credentials or signed
   media URLs. Do not manufacture missing EPG or artwork.
 - CI: .github/workflows/experimental-builds.yml (historical filename) runs
   Go tests, focused race tests, go vet, Node tests, Unraid template contract,
   both image builds, authenticated web/feed-only and combined Compose tests,
-  FFmpeg and SIGTERM smoke tests. Publish only exact tested images on trusted
+  FFmpeg and SIGTERM smoke tests. Browser smoke tests use a fresh /data volume and replace the bootstrap password. Publish only exact tested images on trusted
   pushes. The preview branch never changes the main beta tag.
 - Development: docker build -t aussietv:local .; see docs/DOCKER.md.
   Source tests: go run ./tools/iconbuilder; go test ./... -count=1; go vet ./...;

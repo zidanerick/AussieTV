@@ -21,8 +21,8 @@ after verifying SHA256SUMS. The loaded tag is aussietv:ci.
 
 ## Docker Compose
 
-Copy .env.example to .env, chmod 600 and edit it. Generate two distinct
-random secrets with openssl rand -hex 24. Empty secrets fail validation.
+Copy .env.example to .env, chmod 600 and edit it. For Jellyfin, generate a private
+feed key with `openssl rand -hex 24`. Browser credentials are created separately.
 
 | Mode | Command |
 | --- | --- |
@@ -53,14 +53,15 @@ menu. You can also create the container manually using the table below.
 1. Prepare the appdata directory before applying the template.
 2. For browser access, configure your private HTTPS reverse proxy to forward
    to the Unraid host on TCP 45781 and preserve the original Host header.
-   Enter the proxy URL without a trailing slash as **Browser Origin**, set
-   **TV Username** and **TV Password**, and use the same URL for **WebUI**.
+   Enter the proxy URL without a trailing slash as **Browser Origin** and
+   use the same URL for **WebUI**.
 3. If using Jellyfin, enable **Jellyfin Listener** with `0.0.0.0:45782`,
    set **Jellyfin Feed Port** to `45782`, fill in the **Jellyfin Base URL**
    reachable from Jellyfin, and generate a separate **Jellyfin Key**.
    Then follow the [Jellyfin setup guide](JELLYFIN.md).
 4. Click **Apply** and verify the container reaches **healthy**. For
-   browser access, open the configured WebUI URL and sign in.
+   browser access, read the initial administrator password under **Logs**,
+   then open the configured WebUI URL.
 
 | Setting | Value |
 | --- | --- |
@@ -86,8 +87,6 @@ the Internet. A manual template has static CI tests but no automated Unraid GUI 
 | AUSSIETV_MODE | server (image default; required) |
 | AUSSIETV_WEB_BIND | 0.0.0.0:45781 or empty to disable |
 | AUSSIETV_WEB_ORIGIN | Exact http(s) origin, no trailing slash |
-| AUSSIETV_WEB_USER | viewer or chosen user |
-| AUSSIETV_WEB_PASSWORD | Unique secret, minimum 24 characters |
 | AUSSIETV_JELLYFIN_BIND | 0.0.0.0:45782 or empty to disable |
 | AUSSIETV_JELLYFIN_BASE_URL | Reachable AussieTV URL, e.g. http://192.168.1.10:45782 |
 | AUSSIETV_JELLYFIN_KEY | Separate secret, minimum 24 characters |
@@ -102,11 +101,48 @@ the Internet. A manual template has static CI tests but no automated Unraid GUI 
 | AUSSIETV_JELLYFIN_API_KEY | Dedicated Jellyfin administrator API key (not feed key) |
 
 Compose-only variables: AUSSIETV_IMAGE, AUSSIETV_HOST_BIND,
-AUSSIETV_FEED_HOST_BIND. Environment values are deployment configuration;
-the browser UI has no admin settings or quit endpoint. At least one
-authenticated listener is required. Feed-only does not start a web listener.
-Browser Basic authentication and feed query keys are not encryption.
-Protect .env, backups, Docker access and reverse proxy logs.
+AUSSIETV_FEED_HOST_BIND. Keep network addresses, Jellyfin keys and optional
+configuration file paths in the deployment. Feed-only mode has no browser
+listener. Protect the Docker logs, .env, backups and reverse proxy logs.
+
+## First sign-in and upgrades
+
+On the first launch with the browser enabled, read the temporary password
+from the container logs. Run `docker compose -f compose.web.yaml logs aussietv`
+for web-only Compose, use the same pair of Compose files for combined mode,
+or open **Logs** on the Unraid container. Sign in as `admin` and replace the
+temporary password. AussieTV writes the temporary password once when it creates
+the account database. Clear access to any copies of those logs after setup.
+
+When upgrading from shared browser authentication, remove
+`AUSSIETV_WEB_USER` and `AUSSIETV_WEB_PASSWORD` from your deployment. The
+initial administrator receives a fresh password. Keep the existing /data
+mount and back up `aussietv-accounts.json` along with your other appdata.
+Container restarts sign users out. They keep accounts and password hashes.
+
+## Accounts, ratings and operating settings
+
+- **Administrator** creates all account types, sets viewing limits and
+  manages operating settings. An administrator can assign a new child
+  account to an existing parent.
+- **Parent** creates child accounts, sets ratings and resets passwords
+  for their assigned children. Parents can watch regular browser TV.
+- **Viewer** watches browser TV and manages their own password. Administrators
+  can optionally give a viewer a rating limit.
+- **Child** has a required maximum rating. A PG limit permits G and PG.
+  Restricted accounts only see channels with an eligible programme on air.
+  Missing, expired or unrecognised ratings block playback. Ratings come
+  from the index's XMLTV listings and configured provider XMLTV guides.
+  Restricted playback is rechecked for each media request and can continue
+  briefly from video already buffered by the browser.
+
+Open **Account → Operating settings** to set the expanded channel lineup,
+Jellyfin guide region, stream transport and optional Teletext video channel.
+Save and restart the container to apply the settings. These saved values
+override the corresponding environment defaults whenever the browser listener
+is enabled. A feed-only deployment continues to use environment variables.
+Browser viewing limits apply to AussieTV profiles. The separate keyed
+Jellyfin feed uses Jellyfin's own user controls. Keep the feed key private.
 
 ## Updates and rollback
 

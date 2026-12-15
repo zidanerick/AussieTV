@@ -129,35 +129,69 @@ func parseProviderM3U(body []byte,spec providerSpec)([]providerChannel,error){
 func parseProviderTime(value string)(time.Time,error){
 	return time.Parse("20060102150405 -0700",strings.TrimSpace(value))
 }
-func addProviderGuide(body []byte,rows []providerChannel)error{
-	byID:=map[string]*Channel{}
-	for i:=range rows{byID[rows[i].GuideID]=&rows[i].Channel}
-	d:=xml.NewDecoder(bytes.NewReader(body))
-	count:=0
-	depth:=0
+func addProviderGuide(body []byte, rows []providerChannel) error {
+	byID := map[string]*Channel{}
+	for i := range rows {
+		byID[rows[i].GuideID] = &rows[i].Channel
+	}
+	d := xml.NewDecoder(bytes.NewReader(body))
+	count := 0
+	depth := 0
 	for {
-		tok,err:=d.Token()
-		if err==io.EOF{break};if err!=nil{return errors.New("invalid XMLTV")}
-		switch t:=tok.(type){
+		tok, err := d.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return errors.New("invalid XMLTV")
+		}
+		switch t := tok.(type) {
 		case xml.Directive:
 			// XMLTV commonly has a harmless DOCTYPE; Go never resolves
 			// external entities. Reject all custom entity declarations.
-			if strings.Contains(strings.ToUpper(string(t)),"ENTITY"){return errors.New("XMLTV entity declaration rejected")}
+			if strings.Contains(strings.ToUpper(string(t)), "ENTITY") {
+				return errors.New("XMLTV entity declaration rejected")
+			}
 		case xml.StartElement:
-			depth++;if depth>32{return errors.New("XMLTV nesting limit exceeded")}
-			if t.Name.Local!="programme"||depth!=2{continue}
-			count++;if count>maxProviderPrograms{return errors.New("XMLTV programme limit exceeded")}
-			var p struct{Channel string `xml:"channel,attr"`;Start string `xml:"start,attr"`;Stop string `xml:"stop,attr"`;Title string `xml:"title"`}
-			if d.DecodeElement(&p,&t)!=nil{return errors.New("invalid XMLTV programme")}
+			depth++
+			if depth > 32 {
+				return errors.New("XMLTV nesting limit exceeded")
+			}
+			if t.Name.Local != "programme" || depth != 2 {
+				continue
+			}
+			count++
+			if count > maxProviderPrograms {
+				return errors.New("XMLTV programme limit exceeded")
+			}
+			var p struct {
+				Channel string        `xml:"channel,attr"`
+				Start   string        `xml:"start,attr"`
+				Stop    string        `xml:"stop,attr"`
+				Title   string        `xml:"title"`
+				Ratings []xmlTVRating `xml:"rating"`
+			}
+			if d.DecodeElement(&p, &t) != nil {
+				return errors.New("invalid XMLTV programme")
+			}
 			depth--
-			ch:=byID[p.Channel];if ch==nil||!providerText(p.Title,300){continue}
-			a,e1:=parseProviderTime(p.Start);b,e2:=parseProviderTime(p.Stop)
-			if e1!=nil||e2!=nil||!b.After(a)||b.Sub(a)>48*time.Hour||len(ch.Programs)>=2000{continue}
-			ch.Programs=append(ch.Programs,Program{Start:a.Unix(),End:b.Unix(),Title:p.Title})
-		case xml.EndElement:depth--
+			ch := byID[p.Channel]
+			if ch == nil || !providerText(p.Title, 300) {
+				continue
+			}
+			a, e1 := parseProviderTime(p.Start)
+			b, e2 := parseProviderTime(p.Stop)
+			if e1 != nil || e2 != nil || !b.After(a) || b.Sub(a) > 48*time.Hour || len(ch.Programs) >= 2000 {
+				continue
+			}
+			ch.Programs = append(ch.Programs, Program{Start: a.Unix(), End: b.Unix(), Title: p.Title, Rating: australianRating(p.Ratings)})
+		case xml.EndElement:
+			depth--
 		}
 	}
-	for _,ch:=range byID{sort.SliceStable(ch.Programs,func(i,j int)bool{return ch.Programs[i].Start<ch.Programs[j].Start})}
+	for _, ch := range byID {
+		sort.SliceStable(ch.Programs, func(i, j int) bool { return ch.Programs[i].Start < ch.Programs[j].Start })
+	}
 	return nil
 }
 

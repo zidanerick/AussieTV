@@ -155,7 +155,7 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffd
  <button id="remoteHelpClose" class="btn primary remote-help-close">Close help (Back)</button></div>
 </section>
 <div id="remoteHud" class="remote-hud" role="status" aria-live="polite" hidden></div>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js" integrity="" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js" integrity="sha384-p9vgU/7IYJWd3I4STrtqxqR/2cAQlhIX7D/HrTnIMEjjcUox165b7se7sxmm3zDg" crossorigin="anonymous"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -348,9 +348,9 @@ function nowDetails(){if(!selected)return;const now=currentProgram(selected),nex
 }
 function selectChannel(ch,play=true){if(!ch)return;const was=selected?.id;selected=ch;nowDetails();if(was!==ch.id){stopPlayback();setPlaceholder('Ready: '+ch.name,'Select Watch live to start. If the stream cannot load, use the official broadcaster player.');$('video').style.visibility='hidden'}if(play)playChannel();buildGuide();syncQuickChannels()}
 function playChannel(){if(!selected)return;stopPlayback();const ch=selected;const seq=currentSequence;showNotice('');$('video').style.visibility='visible';const video=$('video');
- if(!ch.stream){$('video').style.visibility='hidden';setPlaceholder('Direct stream unavailable','Open the official '+ch.network+' live player in your browser.',false);return}
+ if(!ch.stream&&!ch.playback){$('video').style.visibility='hidden';setPlaceholder('Direct stream unavailable','Open the official '+ch.network+' live player in your browser.',false);return}
  setPlaceholder('Connecting to '+ch.name,'Requesting the live television stream.');busy(true);
- const path='/hls?ch='+encodeURIComponent(ch.id)+'&u='+encodeURIComponent(ch.stream);
+ const path=ch.playback||'/hls?ch='+encodeURIComponent(ch.id)+'&u='+encodeURIComponent(ch.stream);
  const fail=(why)=>{if(seq!==currentSequence)return;if(playbackTimer){clearTimeout(playbackTimer);playbackTimer=null}busy(false);if(hls){try{hls.destroy()}catch{}hls=null}video.pause();$('video').style.visibility='hidden';setPlaceholder('Stream unavailable',why+' Try Official player instead, or download the M3U for VLC.',true)};
  playbackTimer=setTimeout(()=>fail('The stream did not begin playing within 35 seconds.'),35000);
  if(window.Hls&&Hls.isSupported()){
@@ -378,7 +378,7 @@ function buildGuide(){if(!data)return;const focused=document.activeElement?.clos
  if(focusID){const buttons=Array.from(wrap.querySelectorAll('.channel-cell,.show-cell'));const target=buttons.find(b=>b.dataset.ch===focusID&&b.dataset.start===focusStart)||buttons.find(b=>b.dataset.ch===focusID);target?.focus({preventScroll:true})}}
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function reload(region,autoplay=false){selectedRegion=region;try{localStorage.setItem('aussietv-region',region)}catch{};busy(true);showNotice('');$('connectionState').textContent='Updating channels…';
- try{const res=await fetch('/api/channels?region='+encodeURIComponent(region),{cache:'no-store'});if(!res.ok)throw new Error('Guide server: HTTP '+res.status);data=await res.json();all=data.channels||[];if(!all.length)throw new Error('No channels available');const prev=selected?.name;const prevNet=selected?.network;selected=all.find(c=>c.name===prev&&c.network===prevNet)||all.find(c=>c.name==='ABC TV')||all[0];stopPlayback();nowDetails();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent=all.length+' channels loaded';if(data.warning)showNotice(data.warning);setPlaceholder('Ready: '+selected.name,'Choose Watch live, or select a program in the TV guide.');$('video').style.visibility='hidden';if(autoplay)playChannel()}
+ try{const res=await fetch('/api/channels?region='+encodeURIComponent(region),{cache:'no-store'});if(!res.ok)throw new Error('Guide server: HTTP '+res.status);data=await res.json();all=data.channels||[];if(!all.length){selected=null;stopPlayback();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent='No channels available';setPlaceholder('No channels available','Check back when an eligible programme is on air.');return}const prev=selected?.name;const prevNet=selected?.network;selected=all.find(c=>c.name===prev&&c.network===prevNet)||all.find(c=>c.name==='ABC TV')||all[0];stopPlayback();nowDetails();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent=all.length+' channels loaded';if(data.warning)showNotice(data.warning);setPlaceholder('Ready: '+selected.name,'Choose Watch live, or select a program in the TV guide.');$('video').style.visibility='hidden';if(autoplay)playChannel()}
  catch(err){showNotice('Unable to load channels: '+err.message);$('connectionState').textContent='Guide unavailable';setPlaceholder('Could not load guide','Check internet access and click Refresh.')}finally{busy(false)}
 }
 function navigate(delta){if(!visible.length)return;let pos=visible.findIndex(x=>x.id===selected?.id);pos=(pos+delta+visible.length)%visible.length;selectChannel(visible[pos],true)}
@@ -402,8 +402,8 @@ function moveGuideFocus(active,key){
 // Remote/keyboard input handling is centralised in remote.js.
 let lastGuideMinute=Math.floor(Date.now()/60000);
 function clockTick(){const now=Date.now();$('clock').innerHTML=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'})+'<small>'+new Date().toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}).toUpperCase()+'</small>';nowDetails();const minute=Math.floor(now/60000);if(minute!==lastGuideMinute){lastGuideMinute=minute;buildGuide();buildQuickChannels()}}
-setInterval(clockTick,1000);setInterval(()=>{fetch('/api/heartbeat',{method:'POST',keepalive:true}).catch(()=>{})},10000);setInterval(()=>{if(!document.hidden)reloadSilent()},20*60000);
-async function reloadSilent(){if(!data)return;try{let res=await fetch('/api/channels?region='+encodeURIComponent(selectedRegion));if(!res.ok)return;let fresh=await res.json();if(!fresh.channels?.length)return;data=fresh;all=fresh.channels;const keep=selected?.id;selected=all.find(c=>c.id===keep)||all[0];nowDetails();buildGuide();buildQuickChannels();buildFilters()}catch{}}
+setInterval(clockTick,1000);setInterval(()=>{fetch('/api/heartbeat',{method:'POST',keepalive:true}).catch(()=>{})},10000);setInterval(()=>{if(!document.hidden)reloadSilent()},60000);
+async function reloadSilent(){if(!data)return;try{let res=await fetch('/api/channels?region='+encodeURIComponent(selectedRegion));if(!res.ok)return;let fresh=await res.json();if(!Array.isArray(fresh.channels))return;data=fresh;all=fresh.channels;const keep=selected?.id;selected=all.find(c=>c.id===keep)||all[0];if(keep&&keep!==selected?.id){stopPlayback();setPlaceholder('Channel unavailable','Choose an available channel to resume watching.')}nowDetails();buildGuide();buildQuickChannels();buildFilters()}catch{}}
 try{let last=localStorage.getItem('aussietv-region');if(last&&Array.from($('region').options).some(o=>o.value===last))$('region').value=last}catch{}
 clockTick();reload($('region').value);
 </script>
