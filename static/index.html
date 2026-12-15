@@ -114,6 +114,38 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffd
 .remote-help-grid b{color:#ffdb5c}
 .remote-help-close{min-height:48px;font-size:16px}
 @media(max-width:640px){.remote-help-grid{grid-template-columns:1fr}.remote-help-box{padding:15px}.remote-hud{left:18px;right:auto;font-size:14px}}
+
+.player-bottom{flex-wrap:wrap;pointer-events:none}
+.player-bottom>div{flex-wrap:wrap}
+.player:hover .player-bottom,.player:focus-within .player-bottom{pointer-events:auto}
+@media(hover:none){.player .player-bottom{opacity:1;pointer-events:auto}}
+.now-identity,.now-current,.now-following{display:contents}
+.rated-title{display:flex;align-items:center;gap:8px;min-width:0}
+.rated-title>div{min-width:0;overflow-wrap:anywhere}
+.rating-mark{width:31px;height:31px;flex:none;object-fit:contain}
+.rating-mark[hidden]{display:none}
+.now-label{white-space:nowrap}
+.hero.theatre{grid-template-columns:minmax(0,1fr)}
+.hero.theatre .now-panel{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:16px 24px;padding:14px 20px}
+.hero.theatre .now-identity,.hero.theatre .now-current,.hero.theatre .now-following{display:block;min-width:0}
+.hero.theatre .program-intro{grid-template-columns:minmax(0,1fr) 46px;gap:10px}
+.hero.theatre .poster-frame{width:46px;height:64px}
+.hero.theatre .now-title{font-size:clamp(16px,2vw,22px)}
+.hero.theatre .program-time{margin:4px 0 8px}
+.hero.theatre .now-channel{margin-block:8px 0}
+.hero.theatre .next-block{margin:0;padding:0;border:0}
+.hero.theatre .now-actions{padding-top:8px}
+#theatreToggle[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+@media(max-width:1100px){
+ .hero.theatre .now-panel{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+ .hero.theatre .now-following{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+ .hero.theatre .now-actions{padding-top:0}
+}
+@media(max-width:640px){
+ .hero.theatre .now-panel{grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}
+ .hero.theatre .now-following{display:block}
+ .hero.theatre .now-actions{padding-top:8px}
+}
 </style>
 </head>
 <body>
@@ -129,9 +161,26 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #ffd
   <div><div class="eyebrow">AUSTRALIAN LIVE TELEVISION</div><h1>Watch &amp; Guide <span class="tiny-badge">V1.7.1</span></h1></div>
   <div class="top-actions"><span class="clock" id="clock">--:--<small>LOCAL TIME</small></span><select id="region" title="Choose local channel area (OK to edit, Back to cancel)"><option>Melbourne</option><option>Sydney</option><option>Brisbane</option><option>Adelaide</option><option>Perth</option><option>Hobart</option><option>Canberra</option><option>Darwin</option></select><a class="btn" href="/settings" target="_blank" rel="noopener">Settings</a><button class="btn" id="remoteHelp" aria-haspopup="dialog" aria-controls="remoteHelpPanel" title="Remote and keyboard controls">⌨ Remote help</button><button class="btn" id="refresh" title="Refresh channels and guide">↻ Refresh</button><button class="btn ghost" id="quit" title="Close TV window (AussieTV stays in notification area)">✕ Close window</button></div>
  </div>
- <section class="hero">
-  <div class="player" id="player"><video id="video" controls playsinline></video><div class="placeholder" id="placeholder"><div class="placeholder-art" id="placeholderArt"></div><div class="placeholder-shade"></div><img class="placeholder-logo" id="placeholderLogo" alt="" hidden><span class="antenna" id="placeholderAntenna"><img src="/app-icon.svg" alt=""></span><strong id="statusTitle">Preparing live TV</strong><p id="statusText">Loading Australian channels and program listings.</p><button id="retry" class="btn primary" style="display:none">Retry live stream</button></div><div class="status-pill"><span class="pulse"></span> LIVE <span id="playerChannel">TV</span></div><div class="player-bottom"><div><button id="playPause" title="Play or pause (Media key / Space)" aria-label="Play or pause">▶ Play</button><button id="mute" aria-pressed="false" title="Mute or unmute audio" aria-label="Mute or unmute">◖ Sound</button><button id="prev" title="Previous channel">‹ Prev</button><button id="next" title="Next channel">Next ›</button></div><div><label class="cc-label" for="captionTrack">CC</label><select id="captionTrack" aria-label="Closed captions or subtitles" title="Subtitles (C)" disabled><option value="off">Unavailable</option></select><button id="textToggle" title="AussieTV Text information (T)" aria-controls="textPanel" aria-expanded="false">TEXT</button><button id="playlist" title="Download this channel playlist for VLC">M3U</button><button id="fullscreen" title="Fullscreen (F)">⛶ Fullscreen</button></div></div><section class="teletext-panel" id="textPanel" aria-label="AussieTV Text information pages" hidden><header><strong>AussieTV TEXT</strong><span>LOCAL GUIDE · NOT BROADCAST TELETEXT</span></header><nav aria-label="Text pages"><button data-textpage="100">100 Home</button><button data-textpage="200">200 On now</button><button data-textpage="300">300 Channels</button><button data-textpage="400">400 Help</button><a href="/teletext/" id="fullTeletext" class="btn" style="color:#9cf0ee" title="Open full 40-column Teletext service">FULL TEXT</a><button id="textClose" aria-label="Close Text">✕</button></nav><pre id="textContent" aria-live="polite"></pre></section></div>
-  <div class="now-panel"><div class="now-header"><div class="now-label">● ON AIR NOW</div><button class="btn fav-toggle" id="favourite" aria-pressed="false" title="Save or remove this channel from favourites">☆ Favourite</button></div><div class="now-channel"><span class="now-ident" id="nowIdent">TV</span><div><div class="now-name" id="nowName">Select a channel</div><div class="subtext" id="nowNetwork">Free-to-air television</div></div></div><div class="program-intro" id="programIntro"><div><div class="now-title" id="nowTitle">Choose a channel from the guide</div><div class="program-time" id="nowTime">Guide loading</div></div><div class="poster-frame" id="posterFrame"><img id="nowPoster" alt="Current programme artwork"></div></div><div class="art-credit" id="artCredit">Programme image: <a id="artSource" href="https://www.tvmaze.com/" target="_blank" rel="noreferrer">TVmaze</a></div><div class="progress"><div id="progressBar"></div></div><div class="next-block"><small>UP NEXT</small><div class="next-title" id="nextTitle">Awaiting program information</div><div class="subtext" id="nextTime">&nbsp;</div></div><div class="now-actions"><button class="btn primary" id="watch">▶ Watch live</button><a class="btn" id="official" href="https://iview.abc.net.au/collection/959" target="_blank" rel="noreferrer">↗ Official player</a></div></div>
+ <section class="hero" id="watchLayout">
+  <div class="player" id="player"><video id="video" playsinline></video><div class="placeholder" id="placeholder"><div class="placeholder-art" id="placeholderArt"></div><div class="placeholder-shade"></div><img class="placeholder-logo" id="placeholderLogo" alt="" hidden><span class="antenna" id="placeholderAntenna"><img src="/app-icon.svg" alt=""></span><strong id="statusTitle">Preparing live TV</strong><p id="statusText">Loading Australian channels and program listings.</p><button id="retry" class="btn primary" style="display:none">Retry live stream</button></div><div class="status-pill"><span class="pulse"></span> LIVE <span id="playerChannel">TV</span></div><div class="player-bottom"><div><button id="playPause" title="Play or pause (Media key / Space)" aria-label="Play or pause">▶ Play</button><button id="mute" aria-pressed="false" title="Mute or unmute audio" aria-label="Mute or unmute">◖ Sound</button><button id="prev" title="Previous channel">‹ Prev</button><button id="next" title="Next channel">Next ›</button></div><div><label class="cc-label" for="captionTrack">CC</label><select id="captionTrack" aria-label="Closed captions or subtitles" title="Subtitles (C)" disabled><option value="off">Unavailable</option></select><button id="textToggle" title="AussieTV Text information (T)" aria-controls="textPanel" aria-expanded="false">TEXT</button><button id="playlist" title="Download this channel playlist for VLC">M3U</button><button id="fullscreen" title="Fullscreen (F)">⛶ Fullscreen</button></div></div><section class="teletext-panel" id="textPanel" aria-label="AussieTV Text information pages" hidden><header><strong>AussieTV TEXT</strong><span>LOCAL GUIDE · NOT BROADCAST TELETEXT</span></header><nav aria-label="Text pages"><button data-textpage="100">100 Home</button><button data-textpage="200">200 On now</button><button data-textpage="300">300 Channels</button><button data-textpage="400">400 Help</button><a href="/teletext/" id="fullTeletext" class="btn" style="color:#9cf0ee" title="Open full 40-column Teletext service">FULL TEXT</a><button id="textClose" aria-label="Close Text">✕</button></nav><pre id="textContent" aria-live="polite"></pre></section></div>
+  <div class="now-panel">
+   <div class="now-identity">
+    <div class="now-header"><div class="now-label">● ON AIR NOW</div><button class="btn fav-toggle" id="favourite" aria-pressed="false" title="Save or remove this channel from favourites">☆ Favourite</button></div>
+    <div class="now-channel"><span class="now-ident" id="nowIdent">TV</span><div><div class="now-name" id="nowName">Select a channel</div><div class="subtext" id="nowNetwork">Free-to-air television</div></div></div>
+   </div>
+   <div class="now-current">
+    <div class="program-intro" id="programIntro">
+     <div><div class="rated-title"><img class="rating-mark" id="nowRating" width="31" height="31" alt="" hidden><div class="now-title" id="nowTitle">Choose a channel from the guide</div></div><div class="program-time" id="nowTime">Guide loading</div></div>
+     <div class="poster-frame" id="posterFrame"><img id="nowPoster" alt="Current programme artwork"></div>
+    </div>
+    <div class="art-credit" id="artCredit">Programme image: <a id="artSource" href="https://www.tvmaze.com/" target="_blank" rel="noreferrer">TVmaze</a></div>
+    <div class="progress"><div id="progressBar"></div></div>
+   </div>
+   <div class="now-following">
+    <div class="next-block"><small>UP NEXT</small><div class="rated-title"><img class="rating-mark" id="nextRating" width="31" height="31" alt="" hidden><div class="next-title" id="nextTitle">Awaiting program information</div></div><div class="subtext" id="nextTime">&nbsp;</div></div>
+    <div class="now-actions"><button class="btn primary" id="watch">▶ Watch live</button><button class="btn" type="button" id="theatreToggle" aria-controls="watchLayout" aria-pressed="false">Theatre mode</button><a class="btn" id="official" href="https://iview.abc.net.au/collection/959" target="_blank" rel="noreferrer">↗ Official player</a></div>
+   </div>
+  </div>
  </section>
  <section class="quick-channels" id="quickChannels" aria-label="Quick channel selection"></section>
  <div class="notice" id="notice"></div>
@@ -341,7 +390,33 @@ function syncQuickChannels(){for(const btn of document.querySelectorAll('.quick-
 function channelGroup(c){return c.category||c.network}
 function availableNetworks(){const extra=[...new Set(all.map(channelGroup))].filter(n=>n&&!networks.some(x=>x[0]===n));return [...networks,...extra.map(n=>[n,n.slice(0,3).toUpperCase(),'#336bb0'])]}
 function buildFilters(){const wrap=$('filters');const focusedFilter=document.activeElement?.closest?.('.side-item');const focusKey=focusedFilter?.dataset.filter;wrap.replaceChildren();for(const [key,text,bg] of availableNetworks()){const b=document.createElement('button');b.className='side-item'+(filter===key?' active':'');b.dataset.filter=key;if(key==='All'||key==='Favourites'){const tile=document.createElement('span');tile.className='net-dot';tile.style.background=bg;tile.textContent=key==='Favourites'?'★':'ALL';b.append(tile)}else{b.append(logoTile(all.find(c=>channelGroup(c)===key&&validImageURL(c.logo))||{network:key},'network-logo',text))}const name=document.createElement('span');name.textContent=key==='All'?'All channels':key;const count=document.createElement('em');count.textContent=key==='All'?all.length:key==='Favourites'?all.filter(isFavourite).length:all.filter(c=>channelGroup(c)===key).length;b.append(name,count);b.onclick=()=>{filter=key;buildFilters();buildGuide();if(!visible.find(x=>x.id===selected?.id)&&visible.length)selectChannel(visible[0],false)};wrap.append(b)}if(focusKey)Array.from(wrap.querySelectorAll('[data-filter]')).find(b=>b.dataset.filter===focusKey)?.focus({preventScroll:true})}
-function nowDetails(){if(!selected)return;const now=currentProgram(selected),next=nextProgram(selected);const label=selected.network==='ABC'?'ABC':selected.network==='SBS'?'SBS':selected.number;const logoKey=selected.id+':'+selected.logo;
+const ratingMarks = new Map([
+ ['G','g'], ['PG','pg'], ['M','m'], ['MA15+','ma15'], ['R18+','r18'], ['X18+','x18']
+]);
+function showRating(id, rating) {
+ const badge = $(id);
+ const mark = ratingMarks.get(rating);
+ badge.hidden = !mark;
+ if (mark) {
+  const path = '/ratings/' + mark + '.png';
+  if (badge.getAttribute('src') !== path) badge.setAttribute('src', path);
+  badge.alt = 'Classification ' + rating;
+ } else {
+  badge.removeAttribute('src');
+  badge.alt = '';
+ }
+}
+function setTheatreMode(enabled) {
+ $('watchLayout').classList.toggle('theatre', enabled);
+ $('theatreToggle').setAttribute('aria-pressed', String(enabled));
+}
+$('theatreToggle').onclick = () => {
+ const enabled = $('theatreToggle').getAttribute('aria-pressed') !== 'true';
+ setTheatreMode(enabled);
+ try { localStorage.setItem('aussietv-theatre', String(enabled)); } catch {}
+};
+try { setTheatreMode(localStorage.getItem('aussietv-theatre') === 'true'); } catch {}
+function nowDetails(){if(!selected){showRating('nowRating');showRating('nextRating');return}const now=currentProgram(selected),next=nextProgram(selected);showRating('nowRating',now?.rating);showRating('nextRating',next?.rating);const label=selected.network==='ABC'?'ABC':selected.network==='SBS'?'SBS':selected.number;const logoKey=selected.id+':'+selected.logo;
  if($('nowIdent').dataset.logoKey!==logoKey){setChannelLogo($('nowIdent'),selected,label);$('nowIdent').dataset.logoKey=logoKey;setPlaceholderLogo(selected)}
  $('nowName').textContent=selected.name;$('nowNetwork').textContent=selected.network+' network · Channel '+selected.number;$('nowTitle').textContent=now?now.title:'No current listing available';$('nowTime').textContent=now?fmtTime(now.start*1000)+' – '+fmtTime(now.end*1000):'Live broadcast';$('nextTitle').textContent=next?next.title:'No upcoming listing available';$('nextTime').textContent=next?fmtTime(next.start*1000):'';$('progressBar').style.width=now?Math.min(100,Math.max(0,(Date.now()/1000-now.start)/(now.end-now.start)*100))+'%':'0%';$('playerChannel').textContent=selected.name;if(!$('textPanel').hidden)renderTextPanel();if(selected.official){$('official').href=selected.official;$('official').hidden=false}else{$('official').removeAttribute('href');$('official').hidden=true}$('playlist').disabled=!selected.stream;syncFavourite();
  const key=selected.id+':'+artKey(now?.title);if(key!==artworkKey)refreshArtwork(selected,now)
@@ -378,7 +453,7 @@ function buildGuide(){if(!data)return;const focused=document.activeElement?.clos
  if(focusID){const buttons=Array.from(wrap.querySelectorAll('.channel-cell,.show-cell'));const target=buttons.find(b=>b.dataset.ch===focusID&&b.dataset.start===focusStart)||buttons.find(b=>b.dataset.ch===focusID);target?.focus({preventScroll:true})}}
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function reload(region,autoplay=false){selectedRegion=region;try{localStorage.setItem('aussietv-region',region)}catch{};busy(true);showNotice('');$('connectionState').textContent='Updating channels…';
- try{const res=await fetch('/api/channels?region='+encodeURIComponent(region),{cache:'no-store'});if(!res.ok)throw new Error('Guide server: HTTP '+res.status);data=await res.json();all=data.channels||[];if(!all.length){selected=null;stopPlayback();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent='No channels available';setPlaceholder('No channels available','Check back when an eligible programme is on air.');return}const prev=selected?.name;const prevNet=selected?.network;selected=all.find(c=>c.name===prev&&c.network===prevNet)||all.find(c=>c.name==='ABC TV')||all[0];stopPlayback();nowDetails();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent=all.length+' channels loaded';if(data.warning)showNotice(data.warning);setPlaceholder('Ready: '+selected.name,'Choose Watch live, or select a program in the TV guide.');$('video').style.visibility='hidden';if(autoplay)playChannel()}
+ try{const res=await fetch('/api/channels?region='+encodeURIComponent(region),{cache:'no-store'});if(!res.ok)throw new Error('Guide server: HTTP '+res.status);data=await res.json();all=data.channels||[];if(!all.length){selected=null;nowDetails();stopPlayback();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent='No channels available';setPlaceholder('No channels available','Check back when an eligible programme is on air.');return}const prev=selected?.name;const prevNet=selected?.network;selected=all.find(c=>c.name===prev&&c.network===prevNet)||all.find(c=>c.name==='ABC TV')||all[0];stopPlayback();nowDetails();buildGuide();buildQuickChannels();buildFilters();$('connectionState').textContent=all.length+' channels loaded';if(data.warning)showNotice(data.warning);setPlaceholder('Ready: '+selected.name,'Choose Watch live, or select a program in the TV guide.');$('video').style.visibility='hidden';if(autoplay)playChannel()}
  catch(err){showNotice('Unable to load channels: '+err.message);$('connectionState').textContent='Guide unavailable';setPlaceholder('Could not load guide','Check internet access and click Refresh.')}finally{busy(false)}
 }
 function navigate(delta){if(!visible.length)return;let pos=visible.findIndex(x=>x.id===selected?.id);pos=(pos+delta+visible.length)%visible.length;selectChannel(visible[pos],true)}

@@ -929,6 +929,8 @@ func serveAppAsset(w http.ResponseWriter, r *http.Request) {
 		path, mime = "static/app-icon.svg", "image/svg+xml"
 	case "/aussietv-logo.svg":
 		path, mime = "static/aussietv-logo.svg", "image/svg+xml"
+	case "/ratings/g.png", "/ratings/pg.png", "/ratings/m.png", "/ratings/ma15.png", "/ratings/r18.png", "/ratings/x18.png":
+		path, mime = "static"+r.URL.Path, "image/png"
 	case "/favicon-32.png":
 		path, mime = "static/favicon-32.png", "image/png"
 	case "/favicon-192.png":

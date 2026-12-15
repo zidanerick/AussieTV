@@ -104,7 +104,7 @@ func (c *dockerWebConfig) authenticated(next http.Handler) http.HandlerFunc {
 			}
 			next.ServeHTTP(w, r)
 		default:
-			if strings.HasPrefix(r.URL.Path, "/teletext/") {
+			if strings.HasPrefix(r.URL.Path, "/teletext/") || strings.HasPrefix(r.URL.Path, "/ratings/") {
 				next.ServeHTTP(w, r)
 				return
 			}

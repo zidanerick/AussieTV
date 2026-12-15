@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func accountRequest(h http.Handler, method, path string, data url.Values, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
@@ -113,6 +114,29 @@ func TestAccountRolesAndPersistence(t *testing.T) {
 	raw, err := os.ReadFile(path)
 	if err != nil || strings.Contains(string(raw), testPassword) || strings.Contains(string(raw), initial) {
 		t.Fatal("plaintext credential on disk")
+	}
+}
+
+func TestDockerWebRatingAssets(t *testing.T) {
+	t.Setenv("AUSSIETV_WEB_BIND", "0.0.0.0:45781")
+	t.Setenv("AUSSIETV_WEB_ORIGIN", "https://tv.example.test")
+	cfg, err := dockerWebConfigFromEnv(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.accounts = &accountStore{data: accountData{Users: map[string]viewerAccount{"viewer": {Name: "viewer", Role: roleUser}}},
+		sessions: map[string]loginSession{"test": {Name: "viewer", Expires: time.Now().Add(time.Minute)}}}
+	handler := cfg.handler(http.HandlerFunc(serveAppAsset))
+	cookie := &http.Cookie{Name: sessionCookie, Value: "test"}
+	for _, name := range []string{"g", "pg", "m", "ma15", "r18", "x18"} {
+		w := accountRequest(handler, "GET", "/ratings/"+name+".png", nil, cookie, cfg.origin.String())
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || !strings.HasPrefix(w.Body.String(), "\x89PNG") {
+			t.Fatalf("classification mark %s was not served as a PNG", name)
+		}
+	}
+	w := accountRequest(handler, "GET", "/ratings/unknown.png", nil, cookie, cfg.origin.String())
+	if w.Code != 404 {
+		t.Fatalf("unknown classification mark returned %d", w.Code)
 	}
 }
 

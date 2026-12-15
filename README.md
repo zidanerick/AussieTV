@@ -48,7 +48,9 @@ for web-only use `docker compose -f compose.web.yaml up -d`.
   to manage passwords, household viewing limits and server settings.
 
 - Regional guide, favourites, remote-friendly browser controls, channel logos
-  and TVmaze programme artwork.
+  and TVmaze programme artwork. **Theatre mode** widens the player and moves
+  programme details underneath. On Air Now and Up Next display available
+  [Australian classification markings](https://www.classification.gov.au/classification-ratings/what-are-ratings).
 - Authenticated Jellyfin feeds on 45782, with direct HLS redirect default
   and optional guarded relay, experimental MPEG-TS and Fast Tune.
 - Selected expanded lineup (`AUSSIETV_EXTRA_AU_CHANNELS=1`), public

@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 NOW=int(time.time());
 channels=[
- {'id':'abc-tv','name':'ABC TV','number':'21','network':'ABC','logo':'','stream':'','official':'https://iview.abc.net.au', 'programs':[{'title':'Breakfast News','start':NOW-900,'end':NOW+1800},{'title':'Nature','start':NOW+1800,'end':NOW+5400}]},
+ {'id':'abc-tv','name':'ABC TV','number':'21','network':'ABC','logo':'','stream':'','official':'https://iview.abc.net.au', 'programs':[{'title':'Breakfast News','rating':'PG','start':NOW-900,'end':NOW+1800},{'title':'Nature','rating':'G','start':NOW+1800,'end':NOW+5400}]},
  {'id':'abc-news','name':'ABC NEWS','number':'24','network':'ABC','logo':'','stream':'','official':'https://iview.abc.net.au', 'programs':[{'title':'ABC News','start':NOW-600,'end':NOW+1200}]},
  {'id':'sbs','name':'SBS','number':'30','network':'SBS','logo':'','stream':'','official':'https://www.sbs.com.au', 'programs':[{'title':'SBS News','start':NOW-1200,'end':NOW+5000}]},
  {'id':'sbs2','name':'SBS2','number':'31','network':'SBS','logo':'','stream':'','official':'https://www.sbs.com.au', 'programs':[{'title':'SBS Two','start':NOW-1200,'end':NOW+5000}]},
@@ -41,6 +41,21 @@ with sync_playwright() as pw:
  page.set_content(html,wait_until='domcontentloaded',timeout=15000)
  page.locator('#guide .channel-cell').first.wait_for(timeout=20000)
  assert page.locator('#remoteHelp').count()==1
+ assert not page.locator('#video').evaluate('(video) => video.controls')
+ assert page.locator('#nowRating').get_attribute('alt') == 'Classification PG'
+ assert page.locator('#nextRating').get_attribute('alt') == 'Classification G'
+ normal = page.locator('#player').bounding_box()
+ toggle = page.get_by_role('button', name='Theatre mode')
+ toggle.focus()
+ page.keyboard.press('Enter')
+ wide = page.locator('#player').bounding_box()
+ details = page.locator('.now-panel').bounding_box()
+ assert toggle.get_attribute('aria-pressed') == 'true'
+ assert wide['width'] > normal['width']
+ assert abs(wide['width'] - details['width']) < 1
+ assert details['y'] >= wide['y'] + wide['height']
+ toggle.click()
+ assert toggle.get_attribute('aria-pressed') == 'false'
  assert page.evaluate('typeof AussieTVRemote.keyOf')=='function'
  # Arrow with body initially focused should move to guide, not scroll
  page.locator('body').focus()
@@ -52,6 +67,7 @@ with sync_playwright() as pw:
  assert page.evaluate('document.activeElement.matches(".show-cell")')
  page.keyboard.press('Enter')
  assert page.locator('#nowName').inner_text()=='ABC NEWS'
+ assert page.locator('#nowRating').is_hidden()
  # Remote Help open and return focus
  page.keyboard.press('h')
  assert page.locator('#remoteHelpPanel').is_visible()
