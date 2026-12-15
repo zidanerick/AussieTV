@@ -72,12 +72,22 @@ New numbers are assigned only where no previously assigned number exists.
 | CH-402 | 1306 | Hockey One | Seven | Sport |
 | CH-408 | 1304 | Redbull TV | International index | Sport |
 
+### Supplemental schedules
+
+9Crime, 9Mystery&Paranormal and Taronga 24/7 use public 9Now metadata
+for the current and next programmes when the regional guide has none.
+AussieTV checks the selected channel and exact programme times. An
+unavailable or stale response does not extend playback eligibility.
+Classification is only applied when the programme supplies it.
+
 ## Four public broadcaster candidates (manifest readiness gated)
 
 The existing expansion switch also enables these candidate sources. A bounded
 background check on the actual installation validates the master and first
 media playlist before inclusion in the web lineup and Jellyfin M3U/XMLTV.
-No programme data is invented; schedules are not yet integrated. These are
+NHK World-Japan uses NHK's public schedule for today and tomorrow in Japan.
+NHK listings have no Australian classifications and remain blocked for
+rating-restricted accounts. The other candidates have no integrated schedules. These are
 publicly reported CDN URLs, not confirmed Australian playback or a claim of
 redistribution permission. Diagnostics report manifest readiness, not a full
 playback test. Failed candidates remain hidden and are checked every 15 minutes.

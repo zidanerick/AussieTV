@@ -472,7 +472,15 @@ func safeRegion(v string) string {
 	return "Melbourne"
 }
 func loadChannels(region string) ChannelData {
-	return appendProviderChannels(loadAustralianChannels(region))
+	data := appendProviderChannels(loadAustralianChannels(region))
+	if extraAustralianEnabled {
+		channels := make([]Channel, len(data.Channels))
+		for i, ch := range data.Channels {
+			channels[i] = channelWithSupplementalGuide(ch)
+		}
+		data.Channels = channels
+	}
+	return data
 }
 func loadAustralianChannels(region string) ChannelData {
 	region = safeRegion(region)
@@ -737,7 +745,7 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rewrite := func(target string) string { return playlistURL(id, target) }
 	if limit != "" {
-		deadline, allowed := viewingDeadline(*found, limit, time.Now())
+		deadline, allowed := viewingDeadline(channelWithSupplementalGuide(*found), limit, time.Now())
 		if !allowed {
 			http.Error(w, "Viewing limit", 403)
 			return
@@ -1097,6 +1105,8 @@ func main() {
 		}
 	}
 	go runPublicBroadcasterChecks(ctx)
+	go runSupplementalGuide(ctx, 30*time.Minute, refreshNHKGuide)
+	go runSupplementalGuide(ctx, time.Minute, refreshNineGuide)
 	log.Printf("AussieTV v%s server starting on %s/%s", version, runtime.GOOS, runtime.GOARCH)
 
 	if webCfg == nil {
