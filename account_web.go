@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"html/template"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 type viewerContextKey struct{}
@@ -29,10 +31,12 @@ type accountPageData struct {
 	Error                                        string
 }
 
-func (c *dockerWebConfig) setSession(w http.ResponseWriter, token string) {
-	age := 43200
+func (c *dockerWebConfig) setSession(w http.ResponseWriter, token string, remember bool) {
+	age := 0
 	if token == "" {
 		age = -1
+	} else if remember {
+		age = int(rememberedSessionLifetime / time.Second)
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", MaxAge: age,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: c.origin.Scheme == "https"})
@@ -88,21 +92,23 @@ func (c *dockerWebConfig) handleAccountPage(w http.ResponseWriter, r *http.Reque
 	}
 	form := r.PostForm
 	if actor.Name == "" {
-		token, err := c.accounts.logIn(form.Get("name"), form.Get("password"))
+		remember := form.Get("remember") == "1"
+		token, err := c.accounts.logIn(form.Get("name"), form.Get("password"), remember)
 		if err != nil {
 			c.renderAccounts(w, r, actor, 401, err.Error())
 			return
 		}
-		c.setSession(w, token)
+		c.setSession(w, token, remember)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 	action := form.Get("action")
 	if action == "logout" {
-		c.accounts.mu.Lock()
-		delete(c.accounts.sessions, token)
-		c.accounts.mu.Unlock()
-		c.setSession(w, "")
+		if err := c.accounts.logOut(token); err != nil {
+			c.renderAccounts(w, r, actor, http.StatusInternalServerError, "Could not clear the saved sign-in. Try signing out again")
+			return
+		}
+		c.setSession(w, "", false)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
@@ -131,14 +137,12 @@ func (c *dockerWebConfig) handleAccountPage(w http.ResponseWriter, r *http.Reque
 	denied := errors.New("Permission denied")
 	s := c.accounts
 	s.mu.Lock()
-	state := accountData{Users: make(map[string]viewerAccount, len(s.data.Users)+1), Settings: s.data.Settings}
-	for name, account := range s.data.Users {
-		state.Users[name] = account
-	}
+	state := s.data
+	state.Users = maps.Clone(s.data.Users)
 	targetName := strings.ToLower(strings.TrimSpace(form.Get("name")))
 	target, exists := state.Users[targetName]
 	limit := form.Get("limit")
-	if current, ok := s.sessions[token]; !ok || current.Name != actor.Name || string(state.Users[actor.Name].Hash) != string(actor.Hash) {
+	if current, ok := s.sessionLocked(token); !ok || current.Name != actor.Name || string(state.Users[actor.Name].Hash) != string(actor.Hash) {
 		err = denied
 	} else if actor.ChangePassword && action != "password" {
 		err = denied
@@ -202,14 +206,29 @@ func (c *dockerWebConfig) handleAccountPage(w http.ResponseWriter, r *http.Reque
 			err = denied
 		}
 	}
+	revokeName, keepToken := "", ""
+	if action == "password" {
+		revokeName, keepToken = actor.Name, token
+	} else if action == "reset" {
+		revokeName = targetName
+	}
 	if err == nil {
+		if revokeName != "" {
+			state.Remembered = maps.Clone(state.Remembered)
+			keepDigest := sessionDigest(keepToken)
+			for key, session := range state.Remembered {
+				if session.Name == revokeName && key != keepDigest {
+					delete(state.Remembered, key)
+				}
+			}
+		}
 		if saveErr := s.save(state); saveErr != nil {
 			err = errors.New("Could not save account data. Check that /data is writable")
 		}
 	}
-	if err == nil && (action == "password" || action == "reset") {
+	if err == nil && revokeName != "" {
 		for key, session := range s.sessions {
-			if (action == "password" && session.Name == actor.Name && key != token) || (action == "reset" && session.Name == targetName) {
+			if session.Name == revokeName && key != keepToken {
 				delete(s.sessions, key)
 			}
 		}

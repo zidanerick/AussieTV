@@ -182,3 +182,83 @@ func TestDockerWebConfigAndIsolation(t *testing.T) {
 		t.Fatal("feed-only mode changed")
 	}
 }
+
+func TestAccountRememberedSignIn(t *testing.T) {
+	t.Setenv("AUSSIETV_WEB_BIND", "0.0.0.0:45781")
+	t.Setenv("AUSSIETV_WEB_ORIGIN", "https://tv.example.test")
+	cfg, err := dockerWebConfigFromEnv(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "accounts.json")
+	store, password, err := openAccounts(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.accounts = store
+	handler := cfg.handler(http.NotFoundHandler())
+	origin := cfg.origin.String()
+	signIn := func(remember bool, password string) *http.Cookie {
+		t.Helper()
+		form := url.Values{"name": {"admin"}, "password": {password}}
+		if remember {
+			form.Set("remember", "1")
+		}
+		w := accountRequest(handler, "POST", "/login", form, nil, origin)
+		if w.Code != 303 || len(w.Result().Cookies()) != 1 {
+			t.Fatalf("sign-in failed: %d", w.Code)
+		}
+		return w.Result().Cookies()[0]
+	}
+	restart := func() {
+		t.Helper()
+		store, _, err := openAccounts(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.accounts = store
+	}
+	status := func(cookie *http.Cookie, want int) {
+		t.Helper()
+		w := accountRequest(handler, "GET", "/accounts", nil, cookie, origin)
+		if w.Code != want {
+			t.Fatalf("account page returned %d, want %d", w.Code, want)
+		}
+	}
+	ordinary, remembered := signIn(false, password), signIn(true, password)
+	if ordinary.MaxAge != 0 || remembered.MaxAge != int(rememberedSessionLifetime/time.Second) {
+		t.Fatal("incorrect cookie persistence")
+	}
+	if raw, err := os.ReadFile(path); err != nil || strings.Contains(string(raw), remembered.Value) {
+		t.Fatal("raw remembered token was stored on disk")
+	}
+	restart()
+	status(ordinary, 303)
+	status(remembered, 200)
+
+	other := signIn(true, password)
+	nextPassword := "another-long-password-1234"
+	w := accountRequest(handler, "POST", "/accounts", url.Values{
+		"action": {"password"}, "current": {password}, "password": {nextPassword},
+	}, remembered, origin)
+	if w.Code != 303 {
+		t.Fatalf("password change failed: %d", w.Code)
+	}
+	restart()
+	status(remembered, 200)
+	status(other, 303)
+
+	expired := signIn(true, nextPassword)
+	key := sessionDigest(expired.Value)
+	session := cfg.accounts.data.Remembered[key]
+	session.Expires = time.Now().Add(-time.Minute)
+	cfg.accounts.data.Remembered[key] = session
+	status(expired, 303)
+
+	w = accountRequest(handler, "POST", "/accounts", url.Values{"action": {"logout"}}, remembered, origin)
+	if w.Code != 303 || w.Result().Cookies()[0].MaxAge >= 0 {
+		t.Fatal("sign-out did not clear the cookie")
+	}
+	restart()
+	status(remembered, 303)
+}

@@ -93,12 +93,15 @@ jobs:
         run: |
           set -euo pipefail
           export COMPOSE_PROJECT_NAME=aussietv-ci
-          trap 'docker compose -f compose.web.yaml -f compose.jellyfin.yaml down -v; rm -f /tmp/tv-compose-cookies' EXIT
+          trap 'docker compose -f compose.web.yaml -f compose.jellyfin.yaml down -v; rm -f /tmp/tv-compose-cookies /tmp/tv-compose-account' EXIT
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml up -d --wait --wait-timeout 120
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml exec -T aussietv /usr/local/bin/aussietv --healthcheck
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml exec -T aussietv sh -c 'test "$(id -u)" = 10001 && touch /data/ci-write-test && rm /data/ci-write-test'
           container="$(docker compose -f compose.web.yaml -f compose.jellyfin.yaml ps -q aussietv)"
-          bash tests/web_bootstrap.sh "$container" http://127.0.0.1:45781 /tmp/tv-compose-cookies
+          bash tests/web_bootstrap.sh "$container" http://127.0.0.1:45781 /tmp/tv-compose-cookies 1
+          docker compose -f compose.web.yaml -f compose.jellyfin.yaml restart aussietv
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -b /tmp/tv-compose-cookies http://127.0.0.1:45781/accounts -o /tmp/tv-compose-account
+          grep -q 'Save operating settings' /tmp/tv-compose-account
           curl -fsS -b /tmp/tv-compose-cookies http://127.0.0.1:45781/api/health | grep -qx ok
           curl -fsS 'http://127.0.0.1:45782/jellyfin/health?key=ci-feed-key-1234567890123456' | grep -qx ok
       - name: Export tested container

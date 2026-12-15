@@ -2,11 +2,13 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,10 +20,12 @@ import (
 )
 
 const (
-	roleAdmin  = "admin"
-	roleParent = "parent"
-	roleUser   = "user"
-	roleChild  = "child"
+	roleAdmin                 = "admin"
+	roleParent                = "parent"
+	roleUser                  = "user"
+	roleChild                 = "child"
+	regularSessionLifetime    = 12 * time.Hour
+	rememberedSessionLifetime = 30 * 24 * time.Hour
 )
 
 var accountName = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,39}$`)
@@ -56,8 +60,9 @@ func environmentSettings() operatingSettings {
 }
 
 type accountData struct {
-	Users    map[string]viewerAccount
-	Settings *operatingSettings
+	Users      map[string]viewerAccount
+	Settings   *operatingSettings
+	Remembered map[string]loginSession `json:",omitempty"`
 }
 
 type loginSession struct {
@@ -164,7 +169,7 @@ func (s *accountStore) write(state accountData, initial bool) error {
 	return nil
 }
 
-func (s *accountStore) logIn(name, password string) (string, error) {
+func (s *accountStore) logIn(name, password string, remember bool) (string, error) {
 	now := time.Now()
 	s.mu.Lock()
 	for len(s.attempts) > 0 && now.Sub(s.attempts[0]) >= time.Minute {
@@ -193,23 +198,68 @@ func (s *accountStore) logIn(name, password string) (string, error) {
 	if string(s.data.Users[account.Name].Hash) != string(account.Hash) {
 		return "", errors.New("Please sign in again")
 	}
-	for key, session := range s.sessions {
-		if !now.Before(session.Expires) {
-			delete(s.sessions, key)
+	if remember {
+		state := s.data
+		state.Remembered = make(map[string]loginSession, len(s.data.Remembered)+1)
+		for key, session := range s.data.Remembered {
+			if now.Before(session.Expires) {
+				state.Remembered[key] = session
+			}
 		}
+		if len(state.Remembered) >= 1024 {
+			return "", errors.New("Too many remembered sign-ins. Sign out of another device or sign in without this option")
+		}
+		state.Remembered[sessionDigest(token)] = loginSession{account.Name, now.Add(rememberedSessionLifetime)}
+		if err := s.save(state); err != nil {
+			return "", errors.New("Could not save the sign-in. Try signing in without this option")
+		}
+	} else {
+		for key, session := range s.sessions {
+			if !now.Before(session.Expires) {
+				delete(s.sessions, key)
+			}
+		}
+		if len(s.sessions) >= 1024 {
+			return "", errors.New("Too many active sessions")
+		}
+		s.sessions[token] = loginSession{account.Name, now.Add(regularSessionLifetime)}
 	}
-	if len(s.sessions) >= 1024 {
-		return "", errors.New("Too many active sessions")
-	}
-	s.sessions[token] = loginSession{account.Name, now.Add(12 * time.Hour)}
 	return token, nil
+}
+
+// Store only hashes of persistent bearer credentials on disk.
+func sessionDigest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+func (s *accountStore) sessionLocked(token string) (loginSession, bool) {
+	session, ok := s.sessions[token]
+	if !ok && len(token) == 43 {
+		session, ok = s.data.Remembered[sessionDigest(token)]
+	}
+	return session, ok && time.Now().Before(session.Expires)
+}
+
+func (s *accountStore) logOut(token string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.sessions, token)
+	key := sessionDigest(token)
+	if _, ok := s.data.Remembered[key]; !ok {
+		return nil
+	}
+	state := s.data
+	state.Remembered = maps.Clone(state.Remembered)
+	delete(state.Remembered, key)
+	return s.save(state)
 }
 
 func (s *accountStore) current(token string) (viewerAccount, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	session, ok := s.sessions[token]
-	if !ok || !time.Now().Before(session.Expires) {
+	session, ok := s.sessionLocked(token)
+	if !ok {
 		return viewerAccount{}, false
 	}
 	account, ok := s.data.Users[session.Name]

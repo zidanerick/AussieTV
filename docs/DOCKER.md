@@ -118,7 +118,12 @@ When upgrading from shared browser authentication, remove
 `AUSSIETV_WEB_USER` and `AUSSIETV_WEB_PASSWORD` from your deployment. The
 initial administrator receives a fresh password. Keep the existing /data
 mount and back up `aussietv-accounts.json` along with your other appdata.
-Container restarts sign users out. They keep accounts and password hashes.
+Select **Keep me signed in for 30 days on this device** to stay signed in
+after a browser or container restart. Use this option on a trusted device.
+For a shared TV, sign out before switching from a parent or administrator
+account to a child account. Signing out clears that device's saved sign-in.
+A password change clears saved sign-ins on other devices. A password reset
+clears all sign-ins for that account.
 
 ## Accounts, ratings and operating settings
 

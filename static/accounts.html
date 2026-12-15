@@ -16,6 +16,7 @@ button{background:#174970;cursor:pointer}article{padding:.75rem 0;border-bottom:
 <section><form method="post" action="/login">
 <label>Username <input name="name" autocomplete="username" required autofocus></label>
 <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+<label><span><input name="remember" type="checkbox" value="1"> Keep me signed in for 30 days on this device</span></label>
 <button>Sign in</button></form></section>
 {{else}}
 <nav>{{if not .Account.ChangePassword}}<a href="/">Back to TV</a>{{end}}<span>{{.Account.Name}} · {{.Account.Role}}</span>
