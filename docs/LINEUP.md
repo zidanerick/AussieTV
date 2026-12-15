@@ -17,7 +17,7 @@ Custom administrator-configured providers are separate and unaffected.
 
 Workbook IDs: CH-001, CH-002, CH-003, CH-004, CH-005, CH-006, CH-007, CH-008, CH-009, CH-010, CH-011, CH-012, CH-013, CH-014, CH-015, CH-016, CH-017, CH-026, CH-213, CH-235, CH-236, CH-269. Teletext CH-020 remains optional.
 
-## 37 indexed expansion candidates
+## 34 indexed expansion candidates
 
 Source: https://i.mjh.nz/au/Melbourne/list.html and tv.json (regional).
 Exact name/network matching, guarded public HTTPS HLS relay, no new
@@ -25,8 +25,13 @@ device-specific headers. Presence in the index does not verify playback,
 DRM status or redistribution permission. Missing entries are omitted.
 10 Sport 2 and Hockey One were not present in the checked 27 November list;
 they remain exact-match candidates if the source returns them. Some
-channels lack schedule data or are short/event-only feeds. No made-up EPG.
+channels lack schedule data or are short/event-only feeds. AussieTV uses
+regional XMLTV for the longer published schedule and actual programme end
+times. It falls back to the shorter channel index when XMLTV is unavailable.
+A channel can have a valid schedule and no programme in the selected time
+window.
 New numbers are assigned only where no previously assigned number exists.
+9Mystery&Paranormal, 7AFL and Redbull TV have been retired from the built-in selection.
 
 | Workbook ID | Number | Channel | Network | Category |
 | --- | --- | --- | --- | --- |
@@ -51,7 +56,6 @@ New numbers are assigned only where no previously assigned number exists.
 | CH-150 | 1502 | Adult Animation | Ten | Comedy |
 | CH-151 | 1500 | BBC Comedy | Nine | Comedy |
 | CH-176 | 1503 | 9Crime | Nine | Crime / Mystery |
-| CH-177 | 1504 | 9Mystery&Paranormal | Nine | Crime / Mystery |
 | CH-190 | 1604 | Rush | Ten | Crime / Mystery |
 | CH-214 | 1507 | All-Star Cinema | Seven | Movies |
 | CH-215 | 1700 | Christmas Movies | Ten | Movies |
@@ -64,16 +68,24 @@ New numbers are assigned only where no previously assigned number exists.
 | CH-276 | 1722 | Bondi Vet | Seven | Food / Lifestyle |
 | CH-336 | 1730 | Big Brother Live Stream | Ten | Reality / Entertainment |
 | CH-398 | 1301 | 10 Sport 2 | Ten | Sport |
-| CH-399 | 1300 | 7AFL | Seven | Sport |
 | CH-402 | 1306 | Hockey One | Seven | Sport |
-| CH-408 | 1304 | Redbull TV | International index | Sport |
 
-## Four public broadcaster candidates (manifest readiness gated)
+### Supplemental schedules
+
+9Crime and Taronga 24/7 use public 9Now metadata
+for the current and next programmes when the regional guide has none.
+AussieTV checks the selected channel and exact programme times. An
+unavailable or stale response does not extend playback eligibility.
+Classification is only applied when the programme supplies it.
+
+## Public broadcaster candidates (manifest readiness gated)
 
 The existing expansion switch also enables these candidate sources. A bounded
 background check on the actual installation validates the master and first
 media playlist before inclusion in the web lineup and Jellyfin M3U/XMLTV.
-No programme data is invented; schedules are not yet integrated. These are
+NHK World-Japan uses NHK's public schedule for today and tomorrow in Japan.
+NHK listings have no Australian classifications and remain blocked for
+rating-restricted accounts. The other candidates have no integrated schedules. These are
 publicly reported CDN URLs, not confirmed Australian playback or a claim of
 redistribution permission. Diagnostics report manifest readiness, not a full
 playback test. Failed candidates remain hidden and are checked every 15 minutes.
@@ -84,6 +96,27 @@ playback test. Failed candidates remain hidden and are checked every 15 minutes.
 | CH-045 | 1221 | CBS News 24/7 |
 | CH-044 | 1222 | ABC News Live (US) |
 | CH-046 | 1223 | NBC News NOW |
+| New | 1224 | Global News National |
+| New | 1511 | GREAT TV |
+| New | 1512 | Comet |
+| New | 1513 | CHARGE! |
+
+Global News National, GREAT TV, Comet and CHARGE! are available when their
+public HLS feeds pass readiness checks. Their schedules are not integrated.
+See [Global News](https://globalnews.ca/live/national/),
+[KlowdTV's free lineup](https://www.klowdtv.com/package.ktv?package=freeoanawe),
+[Comet](https://comettv.com/watch-live/) and [CHARGE!](https://watchcharge.com/watch-live/).
+
+### NASA and external players
+
+NASA+ and ISS Live (1411) plays NASA's
+[official ISS camera embed](https://eol.jsc.nasa.gov/ESRS/HDEV/) in the
+browser, with a fallback that opens the [same ISS stream on YouTube](https://www.youtube.com/watch?v=ROboUHfPUrU).
+NASA publishes mission events on its separate [NASA+ schedule](https://plus.nasa.gov/scheduled-events/).
+[Wildest](https://watch.plex.tv/live-tv/channel/magellantv-wildest) (1412)
+and [History & Warfare](https://watch.plex.tv/live-tv/channel/history-and-warfare-2)
+(1413) link straight to their respective Plex players. These three browser
+entries are excluded from the Jellyfin tuner.
 
 Sources: NHK international service and https://github.com/iptv-org/iptv/issues/32093;
 https://www.cbsnews.com/essentials/streaming/ and https://github.com/Free-TV/IPTV/blob/master/lists/usa.md;
@@ -138,8 +171,7 @@ remain blocked in both browser and Jellyfin playback. The diagnostics report
 `protected-hls-keyformat`, `unsupported-hls-encryption-method`,
 `unsupported-hls-key-version` or `invalid-hls-key-tag` rather than confusing
 all key declarations with DRM. No DRM license handling or circumvention is
-implemented. A live 7AFL report showed a playlist rejection but did not
-identify its exact method or key format; live compatibility is unverified.
+implemented.
 
 ## Motorsport follow-up
 

@@ -21,6 +21,19 @@ var publicBroadcasterCandidates = []Channel{
 	{ID:"public-cbs-news", Name:"CBS News 24/7", Number:"1221", Network:"CBS", Category:"News / Business", Stream:"https://cbsnews.akamaized.net/hls/live/2020607/cbsnlineup_8/master.m3u8", Official:"https://www.cbsnews.com/live/", Programs:[]Program{}},
 	{ID:"public-abc-news-us", Name:"ABC News Live (US)", Number:"1222", Network:"ABC US", Category:"News / Business", Stream:"https://abcnews-streams.akamaized.net/hls/live/2023560/abcnewshudson1/master.m3u8", Official:"https://abcnews.com/Live", Programs:[]Program{}},
 	{ID:"public-nbc-news-now", Name:"NBC News NOW", Number:"1223", Network:"NBC", Category:"News / Business", Stream:"https://nbcnews2.akamaized.net/hls/live/723426/nbc-news0529092111-ua/master.m3u8", Official:"https://www.nbcnews.com/now", Programs:[]Program{}},
+	{ID: "public-global-news-national", Name: "Global News National", Number: "1224", Network: "Global News", Category: "News / Business", Stream: "https://live.corusdigitaldev.com/groupd/live/49a91e7f-1023-430f-8d66-561055f3d0f7/live.isml/.m3u8", Official: "https://globalnews.ca/live/national/"},
+	{ID: "public-great-tv", Name: "GREAT TV", Number: "1511", Network: "GREAT", Category: "Drama / Series", Stream: "https://a-cdn.klowdtv.com/live2/greattv_720p/playlist.m3u8", Official: "https://www.klowdtv.com/package.ktv?package=freeoanawe"},
+	{ID: "public-comet", Name: "Comet", Number: "1512", Network: "Comet", Category: "Drama / Series", Stream: "https://fast-channels.sinclairstoryline.com/COMET/index.m3u8", Official: "https://comettv.com/watch-live/"},
+	{ID: "public-charge", Name: "CHARGE!", Number: "1513", Network: "CHARGE!", Category: "Crime / Mystery", Stream: "https://fast-channels.sinclairstoryline.com/CHARGE/index.m3u8", Official: "https://watchcharge.com/watch-live/"},
+
+}
+
+// These preferences use the broadcaster's own player until there is a verified
+// public HLS feed. Without Stream, they stay out of the Jellyfin tuner.
+var linkedBroadcasterChannels = []Channel{
+	{ID: "link-nasa-live", Name: "NASA+ and ISS Live", Number: "1411", Network: "NASA", Category: "Science / Tech / Nature", Official: "https://www.youtube.com/watch?v=ROboUHfPUrU", BrowserPlayer: "nasa-iss"},
+	{ID: "link-wildest", Name: "Wildest", Number: "1412", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://watch.plex.tv/live-tv/channel/magellantv-wildest"},
+	{ID: "link-history-warfare", Name: "History & Warfare", Number: "1413", Network: "Blue Ant", Category: "Science / Tech / Nature", Official: "https://watch.plex.tv/live-tv/channel/history-and-warfare-2"},
 }
 
 type publicSourceStatus struct {

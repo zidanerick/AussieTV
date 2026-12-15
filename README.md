@@ -24,8 +24,8 @@ publishes. [Container registry](https://github.com/zidanerick/AussieTV/pkgs/cont
 and [CI builds](https://github.com/zidanerick/AussieTV/actions/workflows/experimental-builds.yml).
 
 For browser TV plus Jellyfin, clone this repository, copy `.env.example` to
-`.env`, restrict its permissions, and set separate random secrets (at least
-24 characters, e.g. generate twice using `openssl rand -hex 24`).
+`.env`, restrict its permissions, and set a Jellyfin feed key of at least
+24 characters, for example with `openssl rand -hex 24`.
 
 ```sh
 cp .env.example .env
@@ -34,8 +34,9 @@ chmod 600 .env
 docker compose -f compose.web.yaml -f compose.jellyfin.yaml up -d --wait
 ```
 
-Open http://127.0.0.1:45781 on the Docker host using the configured username
-and password. Both published ports default to loopback. Set private network
+Open http://127.0.0.1:45781 on the Docker host. Sign in as `admin` using the
+temporary password printed in the container log on first startup, then
+choose a new password. Both published ports default to loopback. Set private network
 bindings and a reachable Jellyfin base URL as needed; use HTTPS for browser
 access beyond the host. For feed-only deployments use `docker compose up -d`;
 for web-only use `docker compose -f compose.web.yaml up -d`.
@@ -43,8 +44,13 @@ for web-only use `docker compose -f compose.web.yaml up -d`.
 
 ## Features and configuration
 
+- Individual administrator, parent, viewer and child accounts. Use **Account**
+  to manage passwords, household viewing limits and server settings.
+
 - Regional guide, favourites, remote-friendly browser controls, channel logos
-  and TVmaze programme artwork.
+  and TVmaze programme artwork. **Theatre mode** widens the player and moves
+  programme details underneath. On Air Now and Up Next display available
+  [Australian classification markings](https://www.classification.gov.au/classification-ratings/what-are-ratings).
 - Authenticated Jellyfin feeds on 45782, with direct HLS redirect default
   and optional guarded relay, experimental MPEG-TS and Fast Tune.
 - Selected expanded lineup (`AUSSIETV_EXTRA_AU_CHANNELS=1`), public
@@ -53,8 +59,9 @@ for web-only use `docker compose -f compose.web.yaml up -d`.
 
 See [Jellyfin](docs/JELLYFIN.md), [lineup](docs/LINEUP.md),
 [providers](docs/PROVIDERS.md), [Teletext](docs/TELETEXT.md) and
-[remote controls](docs/REMOTE.md). Configuration is through container
-environment variables and files in the persistent /data volume.
+[remote controls](docs/REMOTE.md). Administrators can save operating settings in the browser. Listener addresses
+and integration secrets are set in the deployment. Keep the /data volume to
+preserve accounts and settings.
 Closing the browser does not stop the service. Update by pulling and recreating
 the container, preserving /data and secrets.
 

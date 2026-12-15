@@ -1,5 +1,7 @@
 # Jellyfin integration: AussieTV v0.1.0-beta.1
 
+The keyed Jellyfin feed is independent of AussieTV browser accounts. Set age limits for Jellyfin viewers in Jellyfin.
+
 **The dependable integration is manually configured M3U/XMLTV with direct HLS
 redirect.** The HDHomeRun emulator and FFmpeg MPEG-TS are experiments, not
 part of the stable beta acceptance criteria.

@@ -30,7 +30,7 @@ jobs:
         run: |
           go run ./tools/iconbuilder
           go test ./... -count=1
-          go test -race -run 'TestPublicBroadcaster|TestSelectedLineup|TestProvider|TestNetworkGuard|TestExtraAustralian|TestFastTune|TestArtworkSync|TestArtworkDisk|TestArtworkBackdrop|TestArtworkGuide|TestJellyfinCuratedLogo' ./... -count=1
+          go test -race -run 'TestAccount|TestViewing|TestPublicBroadcaster|TestSelectedLineup|TestProvider|TestNetworkGuard|TestExtraAustralian|TestFastTune|TestArtworkSync|TestArtworkDisk|TestArtworkBackdrop|TestArtworkGuide|TestJellyfinCuratedLogo' ./... -count=1
           go vet ./...
           python3 -m unittest discover -s tests -p 'test_unraid_template.py'
           node --test tests/*.test.cjs
@@ -52,23 +52,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'docker rm -f tv-web tv-feed >/dev/null 2>&1 || true' EXIT
+          trap 'docker rm -fv tv-web tv-feed >/dev/null 2>&1 || true; rm -f /tmp/tv-web-cookies' EXIT
           test "$(docker image inspect -f '{{.Architecture}}' aussietv:ci)" = "${{ matrix.arch }}"
           docker run --platform linux/${{ matrix.arch }} --rm --entrypoint ffmpeg aussietv:ci -version
-          docker run -d --name tv-web --platform linux/${{ matrix.arch }} --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:45781:45781 -e AUSSIETV_JELLYFIN_BIND= -e AUSSIETV_WEB_BIND=0.0.0.0:45781 -e AUSSIETV_WEB_ORIGIN=http://127.0.0.1:45781 -e AUSSIETV_WEB_USER=viewer -e AUSSIETV_WEB_PASSWORD=ci-test-password-1234567890 aussietv:ci
-          for i in {1..60}; do
-            if curl -fsS -u viewer:ci-test-password-1234567890 http://127.0.0.1:45781/ > /tmp/tv-index; then break; fi
-            sleep 1
-          done
+          docker run -d --name tv-web --platform linux/${{ matrix.arch }} --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:45781:45781 -e AUSSIETV_JELLYFIN_BIND= -e AUSSIETV_WEB_BIND=0.0.0.0:45781 -e AUSSIETV_WEB_ORIGIN=http://127.0.0.1:45781 --mount type=volume,destination=/data aussietv:ci
+          bash tests/web_bootstrap.sh tv-web http://127.0.0.1:45781 /tmp/tv-web-cookies
+          curl -fsS -b /tmp/tv-web-cookies http://127.0.0.1:45781/ -o /tmp/tv-index
           grep -qi AussieTV /tmp/tv-index
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 303
           for path in /settings /api/settings /channel.m3u; do
-            test "$(curl -s -u viewer:ci-test-password-1234567890 -o /dev/null -w '%{http_code}' http://127.0.0.1:45781$path)" = 404
+            test "$(curl -s -b /tmp/tv-web-cookies -o /dev/null -w '%{http_code}' http://127.0.0.1:45781$path)" = 404
           done
-          test "$(curl -s -u viewer:ci-test-password-1234567890 -H 'Host: evil.invalid' -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 403
-          test "$(curl -s -u viewer:ci-test-password-1234567890 -H 'Origin: https://evil.invalid' -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 403
-          test "$(curl -s -u viewer:ci-test-password-1234567890 -X POST -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/api/quit)" = 405
-          curl -fsS -u viewer:ci-test-password-1234567890 http://127.0.0.1:45781/favicon-192.png >/dev/null
+          test "$(curl -s -b /tmp/tv-web-cookies -H 'Host: evil.invalid' -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 403
+          test "$(curl -s -b /tmp/tv-web-cookies -H 'Origin: https://evil.invalid' -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/)" = 403
+          test "$(curl -s -b /tmp/tv-web-cookies -X POST -o /dev/null -w '%{http_code}' http://127.0.0.1:45781/api/quit)" = 405
+          curl -fsS -b /tmp/tv-web-cookies http://127.0.0.1:45781/favicon-192.png >/dev/null
           docker run -d --name tv-feed --platform linux/${{ matrix.arch }} --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:45782:45782 -e AUSSIETV_JELLYFIN_BIND=0.0.0.0:45782 -e AUSSIETV_JELLYFIN_KEY=ci-feed-key-1234567890123456 -e AUSSIETV_JELLYFIN_BASE_URL=http://127.0.0.1:45782 aussietv:ci
           for i in {1..60}; do
             if curl -fsS 'http://127.0.0.1:45782/jellyfin/health?key=ci-feed-key-1234567890123456' > /tmp/feed-health; then break; fi
@@ -89,18 +87,23 @@ jobs:
         shell: bash
         env:
           AUSSIETV_IMAGE: aussietv:ci
-          AUSSIETV_WEB_PASSWORD: ci-test-password-1234567890
           AUSSIETV_JELLYFIN_KEY: ci-feed-key-1234567890123456
           AUSSIETV_JELLYFIN_BASE_URL: http://127.0.0.1:45782
           DOCKER_DEFAULT_PLATFORM: linux/${{ matrix.arch }}
         run: |
           set -euo pipefail
           export COMPOSE_PROJECT_NAME=aussietv-ci
-          trap 'docker compose -f compose.web.yaml -f compose.jellyfin.yaml down -v' EXIT
+          trap 'docker compose -f compose.web.yaml -f compose.jellyfin.yaml down -v; rm -f /tmp/tv-compose-cookies /tmp/tv-compose-account' EXIT
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml up -d --wait --wait-timeout 120
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml exec -T aussietv /usr/local/bin/aussietv --healthcheck
           docker compose -f compose.web.yaml -f compose.jellyfin.yaml exec -T aussietv sh -c 'test "$(id -u)" = 10001 && touch /data/ci-write-test && rm /data/ci-write-test'
-          curl -fsS -u viewer:ci-test-password-1234567890 http://127.0.0.1:45781/api/health | grep -qx ok
+          container="$(docker compose -f compose.web.yaml -f compose.jellyfin.yaml ps -q aussietv)"
+          bash tests/web_bootstrap.sh "$container" http://127.0.0.1:45781 /tmp/tv-compose-cookies 1
+          docker compose -f compose.web.yaml -f compose.jellyfin.yaml restart aussietv
+          docker compose -f compose.web.yaml -f compose.jellyfin.yaml up -d --wait --wait-timeout 120
+          curl -fsS -b /tmp/tv-compose-cookies http://127.0.0.1:45781/accounts -o /tmp/tv-compose-account
+          grep -q 'Save operating settings' /tmp/tv-compose-account
+          curl -fsS -b /tmp/tv-compose-cookies http://127.0.0.1:45781/api/health | grep -qx ok
           curl -fsS 'http://127.0.0.1:45782/jellyfin/health?key=ci-feed-key-1234567890123456' | grep -qx ok
       - name: Export tested container
         run: |

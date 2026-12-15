@@ -222,7 +222,7 @@
  }
  function toggleMedia(){
   const video=$('video');
-  if(!selected)return;
+  if(!selected||$('player').classList.contains('has-embedded-video'))return;
   if(video.paused){if(!video.currentSrc)playChannel();else video.play().catch(()=>notice('Select Watch live to begin playback'))}
   else video.pause();
   syncMediaControls();

@@ -24,7 +24,6 @@ var selectedCategories = map[string]string{
 	"1502": "Comedy",
 	"1500": "Comedy",
 	"1503": "Crime / Mystery",
-	"1504": "Crime / Mystery",
 	"1604": "Crime / Mystery",
 	"1507": "Movies",
 	"1700": "Movies",
@@ -37,9 +36,7 @@ var selectedCategories = map[string]string{
 	"1722": "Food / Lifestyle",
 	"1730": "Reality / Entertainment",
 	"1301": "Sport",
-	"1300": "Sport",
 	"1306": "Sport",
-	"1304": "Sport",
 }
 
 func expandedCategory(ch Channel) string {

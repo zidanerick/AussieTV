@@ -25,7 +25,7 @@ func localHealthURL(bind, path string) (*url.URL, error) {
 	return &url.URL{Scheme: "http", Host: net.JoinHostPort(host, port), Path: path}, nil
 }
 
-func checkLocalHealth(client *http.Client, bind, path, host, user, password, key string) error {
+func checkLocalHealth(client *http.Client, bind, path, host, key string) error {
 	u, err := localHealthURL(bind, path)
 	if err != nil {
 		return err
@@ -39,7 +39,6 @@ func checkLocalHealth(client *http.Client, bind, path, host, user, password, key
 	}
 	if host != "" {
 		req.Host = host
-		req.SetBasicAuth(user, password)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -66,17 +65,17 @@ func serverHealthcheck() error {
 		return errors.New("no server health target configured")
 	}
 	client := &http.Client{
-		Timeout: 3*time.Second,
-		Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
+		Timeout:       3 * time.Second,
+		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	if web != nil {
-		if err := checkLocalHealth(client, web.bind, "/api/health", web.origin.Host, os.Getenv("AUSSIETV_WEB_USER"), os.Getenv("AUSSIETV_WEB_PASSWORD"), ""); err != nil {
+		if err := checkLocalHealth(client, web.bind, "/api/health", web.origin.Host, ""); err != nil {
 			return err
 		}
 	}
 	if enabled {
-		return checkLocalHealth(client, feed.Bind, "/jellyfin/health", "", "", "", feed.Key)
+		return checkLocalHealth(client, feed.Bind, "/jellyfin/health", "", feed.Key)
 	}
 	return nil
 }

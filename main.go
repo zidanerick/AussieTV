@@ -39,6 +39,7 @@ const version = "0.1.0-beta.1"
 
 type Entry struct {
 	Chno     any               `json:"chno,omitempty"`
+	GuideID  string            `json:"epg_id"`
 	Name     string            `json:"name"`
 	Network  string            `json:"network"`
 	Logo     string            `json:"logo"`
@@ -50,18 +51,22 @@ type Program struct {
 	Start int64  `json:"start"`
 	End   int64  `json:"end"`
 	Title string `json:"title"`
+	Rating string `json:"rating,omitempty"`
 }
 type Channel struct {
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Number   string            `json:"number"`
-	Network  string            `json:"network"`
-	Category string            `json:"category,omitempty"`
-	Logo     string            `json:"logo,omitempty"`
-	Stream   string            `json:"stream,omitempty"`
-	Headers  map[string]string `json:"headers,omitempty"`
-	Official string            `json:"official"`
-	Programs []Program         `json:"programs"`
+	guideID       string
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Number        string            `json:"number"`
+	Network       string            `json:"network"`
+	Category      string            `json:"category,omitempty"`
+	Logo          string            `json:"logo,omitempty"`
+	Playback      string            `json:"playback,omitempty"`
+	BrowserPlayer string            `json:"browserPlayer,omitempty"`
+	Stream        string            `json:"stream,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	Official      string            `json:"official"`
+	Programs      []Program         `json:"programs"`
 }
 type ChannelData struct {
 	Region   string    `json:"region"`
@@ -101,7 +106,6 @@ var extraAustralian = []struct{ net, name, number string }{
 	{"Ten", "Adult Animation", "1502"},
 	{"Nine", "BBC Comedy", "1500"},
 	{"Nine", "9Crime", "1503"},
-	{"Nine", "9Mystery&Paranormal", "1504"},
 	{"Ten", "Rush", "1604"},
 	{"Seven", "All-Star Cinema", "1507"},
 	{"Ten", "Christmas Movies", "1700"},
@@ -114,9 +118,7 @@ var extraAustralian = []struct{ net, name, number string }{
 	{"Seven", "Bondi Vet", "1722"},
 	{"Ten", "Big Brother Live Stream", "1730"},
 	{"Ten", "10 Sport 2", "1301"},
-	{"Seven", "7AFL", "1300"},
 	{"Seven", "Hockey One", "1306"},
-	{"", "Redbull TV", "1304"},
 }
 var extraAustralianEnabled bool
 func activeCurated() []struct{net,name,number string} {
@@ -468,7 +470,15 @@ func safeRegion(v string) string {
 	return "Melbourne"
 }
 func loadChannels(region string) ChannelData {
-	return appendProviderChannels(loadAustralianChannels(region))
+	data := appendProviderChannels(loadAustralianChannels(region))
+	if extraAustralianEnabled {
+		channels := make([]Channel, len(data.Channels))
+		for i, ch := range data.Channels {
+			channels[i] = channelWithSupplementalGuide(ch)
+		}
+		data.Channels = channels
+	}
+	return data
 }
 func loadAustralianChannels(region string) ChannelData {
 	region = safeRegion(region)
@@ -510,6 +520,7 @@ func fetchChannels(region string, old cacheEntry, hasOld bool) ChannelData {
 		if err == nil {
 			data := makeData(entries, region)
 			if len(data.Channels) > 0 {
+				loadIndexedGuide(&data)
 				cacheMu.Lock()
 				cache[region] = cacheEntry{data: data, at: time.Now()}
 				cacheMu.Unlock()
@@ -602,7 +613,7 @@ func makeData(entries map[string]Entry, region string) ChannelData {
 		if id == "" {
 			continue
 		}
-		ch := Channel{ID: id, Name: entry.Name, Number: spec.number, Network: entry.Network, Logo: entry.Logo, Stream: entry.Master, Headers: providerHeaders(entry.Headers), Official: official[spec.net], Programs: []Program{}}
+		ch := Channel{ID: id, guideID: entry.GuideID, Name: entry.Name, Number: spec.number, Network: entry.Network, Logo: entry.Logo, Stream: entry.Master, Headers: providerHeaders(entry.Headers), Official: official[spec.net], Programs: []Program{}}
 		if category := expandedCategory(ch); category != "" {
 			// No provider-supplied device impersonation headers or credentials.
 			if !providerURL(ch.Stream,true) {continue}
@@ -694,17 +705,20 @@ func validateRemote(raw string) (*url.URL, error) {
 	return u, nil
 }
 func hlsHandler(w http.ResponseWriter, r *http.Request) {
-	raw := r.URL.Query().Get("u")
-	id := r.URL.Query().Get("ch")
-	u, err := validateRemote(raw)
-	if err != nil {
-		http.Error(w, err.Error(), 400)
+	query := r.URL.Query()
+	raw, id, region := query.Get("u"), query.Get("ch"), query.Get("region")
+	limit := requestViewer(r).Limit
+	if limit != "" && (region == "" || safeRegion(region) != region || raw != "") {
+		http.Error(w, "Viewing limit", 403)
 		return
 	}
 	// A channel ID from the current source is required; arbitrary local HTTP proxying is not supported.
 	var found *Channel
 	cacheMu.Lock()
-	for _, v := range cache {
+	for cacheRegion, v := range cache {
+		if limit != "" && cacheRegion != region {
+			continue
+		}
 		for i := range v.data.Channels {
 			if v.data.Channels[i].ID == id {
 				c := v.data.Channels[i]
@@ -718,17 +732,41 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	cacheMu.Unlock()
 	if found == nil {
-		if ch,ok:=externalProviderChannel(id);ok{found=&ch}
+		if ch, ok := externalProviderChannel(id); ok {
+			found = &ch
+		}
 	}
 	if found == nil {
 		http.Error(w, "Refresh channel listings and try again", 404)
 		return
 	}
-	if !permittedStream(*found, raw, r.URL.Query().Get("sig")) {
+	ctx := r.Context()
+	rewrite := func(target string) string { return playlistURL(id, target) }
+	if limit != "" {
+		deadline, allowed := viewingDeadline(channelWithSupplementalGuide(*found), limit, time.Now())
+		if !allowed {
+			http.Error(w, "Viewing limit", 403)
+			return
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+		defer cancel()
+		if token := query.Get("media"); token != "" {
+			raw = openMediaToken(id, region, token)
+		} else {
+			raw = found.Stream
+		}
+		rewrite = func(target string) string { return protectedPlaylistURL(id, region, target) }
+	} else if !permittedStream(*found, raw, query.Get("sig")) {
 		http.Error(w, "Stream address not authorised for this channel", 403)
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), "GET", u.String(), nil)
+	u, err := validateRemote(raw)
+	if err != nil {
+		http.Error(w, "Invalid stream address", 400)
+		return
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if err != nil {
 		http.Error(w, "Invalid stream", 400)
 		return
@@ -771,8 +809,8 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 			line = strings.TrimSpace(line)
 			if strings.HasPrefix(line, "#EXT-X-KEY") || strings.HasPrefix(line, "#EXT-X-SESSION-KEY") {
 				if err := validateHLSKeyTag(line, finalURL); err != nil {
-					reason:=hlsFailureReason(err)
-					recordTuneDetail(id,"web-manifest",415,0,0,resp.StatusCode,reason)
+					reason := hlsFailureReason(err)
+					recordTuneDetail(id, "web-manifest", 415, 0, 0, resp.StatusCode, reason)
 					http.Error(w, "Unsupported HLS key format or encryption; use the official player", 415)
 					return
 				}
@@ -780,7 +818,7 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 			if line != "" && !strings.HasPrefix(line, "#") {
 				target, er := finalURL.Parse(line)
 				if er == nil {
-					lines[i] = playlistURL(id, target.String())
+					lines[i] = rewrite(target.String())
 				}
 			} else if strings.Contains(line, "URI=\"") {
 				lines[i] = uriRegexp.ReplaceAllStringFunc(line, func(s string) string {
@@ -792,7 +830,7 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 					if er != nil {
 						return s
 					}
-					return "URI=\"" + playlistURL(id, resolved.String()) + "\""
+					return "URI=\"" + rewrite(resolved.String()) + "\""
 				})
 			}
 		}
@@ -810,6 +848,7 @@ func hlsHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
 }
+
 func heartbeatWatch() {
 	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
@@ -898,6 +937,8 @@ func serveAppAsset(w http.ResponseWriter, r *http.Request) {
 		path, mime = "static/app-icon.svg", "image/svg+xml"
 	case "/aussietv-logo.svg":
 		path, mime = "static/aussietv-logo.svg", "image/svg+xml"
+	case "/ratings/g.png", "/ratings/pg.png", "/ratings/m.png", "/ratings/ma15.png", "/ratings/r18.png", "/ratings/x18.png":
+		path, mime = "static"+r.URL.Path, "image/png"
 	case "/favicon-32.png":
 		path, mime = "static/favicon-32.png", "image/png"
 	case "/favicon-192.png":
@@ -972,78 +1013,140 @@ func initTeletext() error {
 }
 
 func main() {
-	if len(os.Args)==2 && os.Args[1]=="--healthcheck" {
-		if err:=serverHealthcheck();err!=nil {fmt.Fprintln(os.Stderr,err);os.Exit(1)}
+	if len(os.Args) == 2 && os.Args[1] == "--healthcheck" {
+		if err := serverHealthcheck(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	// Docker is the supported runtime. No desktop tray, browser launch,
-	// firewall helper, settings writer or unauthenticated fallback listener.
+	// firewall helper or unauthenticated playback listener.
 	log.SetOutput(os.Stdout)
-	log.SetFlags(log.LstdFlags|log.Lshortfile)
-	if os.Getenv("AUSSIETV_MODE")!="server" {
+	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	if os.Getenv("AUSSIETV_MODE") != "server" {
 		log.Fatal("AussieTV requires the Docker server configuration; see docs/DOCKER.md")
 	}
-	webCfg,err:=dockerWebConfigFromEnv(true)
-	if err!=nil {log.Fatal(err)}
-	feedCfg,feedEnabled,err:=jellyfinConfigFromEnv()
-	if err!=nil {log.Fatal(err)}
-	if webCfg==nil && !feedEnabled {log.Fatal("Configure at least one authenticated listener")}
-	ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM)
+	webCfg, err := dockerWebConfigFromEnv(true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if webCfg != nil {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := os.MkdirAll(base, 0700); err != nil {
+			log.Fatal(err)
+		}
+		store, initial, err := openAccounts(filepath.Join(base, "aussietv-accounts.json"))
+		if err != nil {
+			log.Fatal(err)
+		}
+		webCfg.accounts = store
+		if initial != "" {
+			log.Printf("Initial AussieTV administrator: admin | temporary password: %s", initial)
+		}
+		if saved := store.data.Settings; saved != nil {
+			values := map[string]string{"AUSSIETV_JELLYFIN_REGION": saved.FeedRegion, "AUSSIETV_JELLYFIN_STREAM_MODE": saved.FeedTransport,
+				"AUSSIETV_EXTRA_AU_CHANNELS": "0", "AUSSIETV_TELETEXT_VIDEO": "0"}
+			if saved.ExtraChannels {
+				values["AUSSIETV_EXTRA_AU_CHANNELS"] = "1"
+			}
+			if saved.TeletextVideo {
+				values["AUSSIETV_TELETEXT_VIDEO"] = "1"
+			}
+			for key, value := range values {
+				if err := os.Setenv(key, value); err != nil {
+					log.Fatal(err)
+				}
+			}
+		}
+	}
+	feedCfg, feedEnabled, err := jellyfinConfigFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if webCfg == nil && !feedEnabled {
+		log.Fatal("Configure at least one authenticated listener")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	initArtworkDiskCache()
-	extraAustralianEnabled=os.Getenv("AUSSIETV_EXTRA_AU_CHANNELS")=="1"
-	if providers,err:=loadProviderSet(os.Getenv("AUSSIETV_PROVIDERS_FILE"));err!=nil {
-		log.Printf("Additional providers disabled: %v",err)
+	extraAustralianEnabled = os.Getenv("AUSSIETV_EXTRA_AU_CHANNELS") == "1"
+	if providers, err := loadProviderSet(os.Getenv("AUSSIETV_PROVIDERS_FILE")); err != nil {
+		log.Printf("Additional providers disabled: %v", err)
 	} else {
-		installedProviders=providers
-		if len(providers.Channels)>0 {log.Printf("Loaded %d additional channels",len(providers.Channels))}
+		installedProviders = providers
+		if len(providers.Channels) > 0 {
+			log.Printf("Loaded %d additional channels", len(providers.Channels))
+		}
 	}
-	if err:=initTeletext();err!=nil {log.Printf("Teletext unavailable: %v",err)}
-	supervisor:=&feedSupervisor{}
+	if err := initTeletext(); err != nil {
+		log.Printf("Teletext unavailable: %v", err)
+	}
+	supervisor := &feedSupervisor{}
 	defer supervisor.Close()
 	if feedEnabled {
-		if err:=supervisor.Replace(feedCfg,true);err!=nil {log.Fatalf("Jellyfin listener: %v",err)}
-		go warmProgrammeArtwork(ctx,feedCfg.Region)
-		if syncCfg,err:=artworkSyncFromEnv(feedCfg);err!=nil{
-			log.Printf("Jellyfin artwork sync disabled: %v",err)
+		if err := supervisor.Replace(feedCfg, true); err != nil {
+			log.Fatalf("Jellyfin listener: %v", err)
+		}
+		go warmProgrammeArtwork(ctx, feedCfg.Region)
+		if syncCfg, err := artworkSyncFromEnv(feedCfg); err != nil {
+			log.Printf("Jellyfin artwork sync disabled: %v", err)
 			artworkSyncStatus.Lock()
-			artworkSyncStatus.report.Status=err.Error()
+			artworkSyncStatus.report.Status = err.Error()
 			artworkSyncStatus.Unlock()
-		} else if syncCfg!=nil {go syncCfg.run(ctx)}
+		} else if syncCfg != nil {
+			go syncCfg.run(ctx)
+		}
 	}
 	go runPublicBroadcasterChecks(ctx)
-	log.Printf("AussieTV v%s server starting on %s/%s",version,runtime.GOOS,runtime.GOARCH)
+	go runSupplementalGuide(ctx, 30*time.Minute, refreshNHKGuide)
+	go runSupplementalGuide(ctx, time.Minute, refreshNineGuide)
+	log.Printf("AussieTV v%s server starting on %s/%s", version, runtime.GOOS, runtime.GOARCH)
 
-	if webCfg==nil {
+	if webCfg == nil {
 		log.Print("Jellyfin-only mode; browser listener disabled")
 		<-ctx.Done()
 		log.Print("AussieTV stopped")
 		return
 	}
-	mux:=http.NewServeMux()
-	if teletextService!=nil {mux.Handle("GET /teletext/",teletextService.Handler())}
-	mux.HandleFunc("GET /",serveAppAsset)
-	mux.HandleFunc("GET /api/artwork",artworkHandler)
-	mux.HandleFunc("GET /api/logo",logoHandler)
-	mux.HandleFunc("GET /api/channels",func(w http.ResponseWriter,r *http.Request){
-		jsonResponse(w,loadChannels(r.URL.Query().Get("region")))
+	mux := http.NewServeMux()
+	if teletextService != nil {
+		mux.Handle("GET /teletext/", teletextService.Handler())
+	}
+	mux.HandleFunc("GET /", serveAppAsset)
+	mux.HandleFunc("GET /api/artwork", artworkHandler)
+	mux.HandleFunc("GET /api/logo", logoHandler)
+	mux.HandleFunc("GET /api/channels", func(w http.ResponseWriter, r *http.Request) {
+		jsonResponse(w, permittedGuide(loadChannels(r.URL.Query().Get("region")), requestViewer(r).Limit, time.Now()))
 	})
-	mux.HandleFunc("GET /hls",hlsHandler)
-	listener,err:=net.Listen("tcp",webCfg.bind)
-	if err!=nil {log.Fatalf("Browser listener: %v",err)}
-	server=&http.Server{Handler:webCfg.handler(mux),ReadHeaderTimeout:10*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:1<<16}
-	log.Printf("AussieTV browser listening at %s",listener.Addr())
-	done:=make(chan struct{})
-	go func(){
+	mux.HandleFunc("GET /hls", hlsHandler)
+	listener, err := net.Listen("tcp", webCfg.bind)
+	if err != nil {
+		log.Fatalf("Browser listener: %v", err)
+	}
+	server = &http.Server{Handler: webCfg.handler(mux), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
+	log.Printf("AussieTV browser listening at %s", listener.Addr())
+	done := make(chan struct{})
+	go func() {
 		defer close(done)
 		<-ctx.Done()
-		shutdownCtx,cancel:=context.WithTimeout(context.Background(),5*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err:=server.Shutdown(shutdownCtx);err!=nil {_=server.Close()}
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			_ = server.Close()
+		}
 	}()
-	err=server.Serve(listener)
-	if err!=nil && !errors.Is(err,http.ErrServerClosed){log.Printf("Browser server failed: %v",err);stop();<-done;os.Exit(1)}
+	err = server.Serve(listener)
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("Browser server failed: %v", err)
+		stop()
+		<-done
+		os.Exit(1)
+	}
 	stop()
 	<-done
 	log.Print("AussieTV stopped")

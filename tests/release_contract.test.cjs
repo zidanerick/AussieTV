@@ -22,7 +22,7 @@ test('Docker is the only active distribution pipeline', () => {
 test('headless process requires configured authentication',()=>{
   const main=read('main.go').split('func main() {')[1];
   assert.match(main,/AUSSIETV_MODE/);
-  assert.match(main,/webCfg==nil && !feedEnabled/);
+  assert.match(main,/webCfg\s*==\s*nil && !feedEnabled/);
   assert.match(main,/Jellyfin-only mode; browser listener disabled/);
   assert.doesNotMatch(main,/openBrowser\(|startTray\(|newSettingsController\(|\/api\/quit/);
   assert.match(read('Dockerfile'),/USER 10001:10001/);
